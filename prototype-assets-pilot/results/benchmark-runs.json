@@ -1,0 +1,122 @@
+{
+  "environment": {
+    "browser": "Microsoft Edge 159 on Windows",
+    "viewport": {
+      "width": 879,
+      "height": 824,
+      "devicePixelRatio": 1.25
+    },
+    "network": "localhost, no throttling, no-store requests"
+  },
+  "runs": [
+    {
+      "labelsMedianMs": {
+        "runtimeCanvas": 3.9,
+        "prebuiltPng": 112.5
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 30.4,
+        "prebuiltGltf": 60.7
+      }
+    },
+    {
+      "labelsMedianMs": {
+        "runtimeCanvas": 1.5,
+        "prebuiltPng": 49.1
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 9.1,
+        "prebuiltGltf": 22.4
+      }
+    },
+    {
+      "labelsMedianMs": {
+        "runtimeCanvas": 1.6,
+        "prebuiltPng": 41.4
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 7.5,
+        "prebuiltGltf": 16.2
+      }
+    }
+  ],
+  "trialCountPerMedian": 9,
+  "followUpRuns": [
+    {
+      "labelsMedianMs": {
+        "runtimeCanvas": 1.2,
+        "prebuiltPng": 39.9
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 8.5,
+        "prebuiltGltf": 19.6
+      },
+      "renderedPngMedianMs": 16.9,
+      "renderedSvgMedianMs": 33.3,
+      "svgPixelDifference": {
+        "changedChannels": 706500,
+        "maxChannelDelta": 211
+      }
+    },
+    {
+      "labelsMedianMs": {
+        "runtimeCanvas": 1.9,
+        "prebuiltPng": 49.4
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 13.0,
+        "prebuiltGltf": 26.7
+      },
+      "renderedPngMedianMs": 21.6,
+      "renderedSvgMedianMs": 58.2,
+      "svgPixelDifference": {
+        "changedChannels": 706484,
+        "maxChannelDelta": 219
+      }
+    },
+    {
+      "labelsMedianMs": {
+        "runtimeCanvas": 0.9,
+        "prebuiltPng": 41.2
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 8.5,
+        "prebuiltGltf": 25.6
+      },
+      "renderedPngMedianMs": 19.0,
+      "renderedSvgMedianMs": 38.1,
+      "svgPixelDifference": {
+        "changedChannels": 706484,
+        "maxChannelDelta": 219
+      }
+    }
+  ],
+  "followUpSummary": {
+    "medianOfNineTrialRunMediansMs": {
+      "labelsRuntimeCanvas": 1.2,
+      "labelsPrebuiltPng": 41.2,
+      "furnitureRuntimeGeometry": 8.5,
+      "furniturePrebuiltGltf": 25.6,
+      "renderedPng": 19.0,
+      "renderedSvg": 38.1
+    },
+    "assetBytes": {
+      "labelsPngTotal": 92150,
+      "furnitureGltf": 207488,
+      "renderedPng": 19623,
+      "renderedSvg": 293021
+    },
+    "svgPixelDifference": {
+      "comparedChannels": 1036800,
+      "changedChannelsRange": [
+        706484,
+        706500
+      ],
+      "maxChannelDeltaRange": [
+        211,
+        219
+      ]
+    }
+  },
+  "interpretation": "All observed prebuilt paths were slower under these local conditions. PNG preserved its fixed view exactly; SVGRenderer produced a large visual difference and should not be considered equivalent. Timings are directional and do not generalize to full-scene startup or other devices."
+}
