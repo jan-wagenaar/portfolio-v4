@@ -1,31 +1,56 @@
 import * as THREE from "three";
 import {
   shared,
-  floorUniforms,
-  surfaceMaterial,
-  lineMaterial,
   lanternMaterial,
-  silhouetteMaterial,
   hiddenMaterial,
-  depthTarget,
-  renderDepth,
-  bakeContact,
   grainMask,
   grainSide,
   warmUp,
 } from "./materials.js";
-import { Kit, V } from "./geometry.js";
-import { shell, clock, D, SLAB, H, LX, LZ, TX, TZ } from "./desk.js";
+import { V } from "./geometry.js";
+import { H, LX, LZ, TZ } from "./desk.js";
 import { loadFloorScenes } from "./floors";
 import { officeLayout } from "./officeLayout";
-import { createLantern } from "./lantern";
 import { createRideGeometry } from "./rideGeometry";
+import type { RideLeg, RidePosition, ScenePose } from "./rideGeometry";
 import { createClockTicker } from "./clockTicker";
+import { createFloors } from "./floorScene";
+import { createLift } from "./liftScene";
+import { createSceneLighting } from "./sceneLighting";
+import { startSceneLoop } from "./sceneLoop";
+import { createViewMotion } from "./viewMotion";
 
-const $ = (s, r = document) => r.querySelector(s),
-  $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document): T => {
+    const element = r.querySelector<T>(s);
+    if (!element) throw new Error(`Missing scene element: ${s}`);
+    return element;
+  },
+  $$ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document): T[] => [...r.querySelectorAll<T>(s)];
+
+interface Ride {
+  legs: RideLeg[];
+  k: number;
+  s: number;
+  wait: number;
+  from: number;
+  at: number;
+  to: number;
+  rate: number;
+  now: RidePosition;
+  back: number;
+  mixing?: boolean;
+  next?: [number, boolean];
+}
+
+interface Glide {
+  from: number;
+  to: number;
+  off: number;
+  t0: number;
+  T: number;
+}
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
-export async function startOfficeScene(canvas) {
+export async function startOfficeScene(canvas: HTMLCanvasElement) {
   const root = document.documentElement;
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const params = new URLSearchParams(location.search),
@@ -37,15 +62,15 @@ export async function startOfficeScene(canvas) {
     reducedMotion: still.matches,
   };
   document.addEventListener("how-selection", (event) => {
-    state.tool = event.detail;
+    if (event instanceof CustomEvent && typeof event.detail === "number") state.tool = event.detail;
   });
   const FLOORS = await loadFloorScenes(),
     N = FLOORS.length;
   const geometry = createRideGeometry(N, H);
   const { ease, pose, route, duration: time } = geometry;
-  const between = (position) => geometry.between(position, still.matches);
-  const byScroll = (position) => geometry.at(position, still.matches);
-  const copies = $$(".floor").map((s) => ({ s, el: $(".copy", s), id: s.id }));
+  const between = (position: number) => geometry.between(position, still.matches);
+  const byScroll = (position: number) => geometry.at(position, still.matches);
+  const copies = $$(".floor").map((s) => ({ s, el: $(".copy", s), id: s.id, top: 0 }));
   const howIndex = copies.findIndex((copy) => copy.id === "how");
   if (N < 2 || copies.length !== N || FLOORS.some((floor, i) => floor.key !== copies[i].id || !copies[i].el)) {
     throw new Error("Floor content and scene registrations must match in order.");
@@ -57,8 +82,8 @@ export async function startOfficeScene(canvas) {
     powerPreference: "high-performance",
   });
   let contextLost = false;
-  function failScene(message, error) {
-    const activeLink = $(".shaft a[aria-current]");
+  function failScene(message: string, error: unknown) {
+    const activeLink = document.querySelector<HTMLAnchorElement>(".shaft a[aria-current]");
     const activeFloor = root.classList.contains("live")
       ? copies.find(({ id }) => `#${id}` === (activeLink?.hash || location.hash))?.s
       : null;
@@ -84,87 +109,16 @@ export async function startOfficeScene(canvas) {
   warmUp(renderer, paper);
   await Promise.race([
     document.fonts.load('600 40px "Familjen Grotesk"'),
-    new Promise((r) => setTimeout(r, 1500)),
+    new Promise<void>((r) => setTimeout(r, 1500)),
   ]);
-  const breathe = () => new Promise((r) => setTimeout(r));
-
   const scene = new THREE.Scene(),
     cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 220);
   cam.layers.enable(1);
   const R = V(1, 0, -1).normalize(),
     U = V(-1, 2, -1).normalize(),
     DIR = V(1, 1, 1).normalize();
-  const setLayer = (o, l) =>
-    o.traverse((m) => {
-      if (m.isMesh && !m.userData.ghost) m.layers.enable(l);
-    });
-
   /* ---------- floors ---------- */
-  const floors = [],
-    hands = [];
-  for (const [i, f] of FLOORS.entries()) {
-    floors.push(build(f, i));
-    await breathe();
-  }
-  function build(f, i) {
-    const base = -i * H,
-      u = floorUniforms({ ...f, index: i, base });
-    const mats = { surface: surfaceMaterial(u), line: lineMaterial(u) };
-    const g = new THREE.Group();
-    g.position.y = base;
-    const sh = shell(f, i),
-      wallClock = clock(sh.kit, mats, f.n === 2 ? -1.25 : -1.02, 3.25);
-    hands.push(wallClock);
-    const arch = sh.kit.mesh(mats);
-    const room = new Kit();
-    for (const s of [-1, 1])
-      room.box(
-        0.07,
-        H - SLAB,
-        0.09,
-        LX,
-        0,
-        LZ + s * (TZ / 2 + 0.13),
-        "#3a2c22",
-        { ao: 1 },
-      );
-    const dyn = new THREE.Group();
-    dyn.add(...wallClock);
-    const update = f.room(room, dyn, mats);
-    const fixed = room.mesh(mats);
-    const leaves = sh.leaves.map(({ kit, s }) => {
-      const m = kit.mesh(mats);
-      m.position.set(LX, -0.004, 0);
-      m.userData.s = s;
-      g.add(m);
-      return m;
-    });
-    setLayer(fixed, 2);
-    setLayer(dyn, 3);
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(1, 0.5).rotateY(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
-    );
-    sign.position.set(D + 0.012, -SLAB / 2, 0);
-    sign.visible = false;
-    g.add(arch, fixed, dyn, sign);
-    scene.add(g);
-    return {
-      f,
-      i,
-      base,
-      y: base,
-      u,
-      mats,
-      g,
-      fixed,
-      dyn,
-      leaves,
-      update,
-      sign,
-      says: -1,
-    };
-  }
+  const { floors, hands } = await createFloors(FLOORS, scene);
 
   // The next floor is announced on the cut edge of the slab above it.
   const labels = FLOORS.map((f) => {
@@ -172,6 +126,7 @@ export async function startOfficeScene(canvas) {
       x = c.getContext("2d"),
       font = '600 96px "Familjen Grotesk"',
       label = `${f.n}   ${f.name}`;
+    if (!x) throw new Error("Unable to create floor label canvas.");
     x.font = font;
     c.width = Math.ceil(x.measureText(label).width) + 20;
     c.height = 128;
@@ -183,7 +138,7 @@ export async function startOfficeScene(canvas) {
     map.anisotropy = 8;
     return { map, w: (0.5 * c.width) / c.height };
   });
-  function say(f, i, opacity) {
+  function say(f: (typeof floors)[number], i: number, opacity: number) {
     f.sign.visible = i < N && opacity > 0.01;
     if (!f.sign.visible) return;
     if (f.says !== i || f.saysNarrow !== narrow) {
@@ -199,97 +154,14 @@ export async function startOfficeScene(canvas) {
   }
 
   /* ---------- lift ---------- */
-  const liftU = floorUniforms({ ...FLOORS[0], index: 0, base: 0 });
-  const liftMats = {
-    surface: surfaceMaterial(liftU),
-    line: lineMaterial(liftU),
-  };
-  const lift = new THREE.Group();
-  scene.add(lift);
-  const plate = new Kit();
-  plate.box(TX - 0.03, 0.12, TZ - 0.03, 0, -0.118, 0, "#d8a84f", { ao: 1 });
-  plate.box(TX - 0.34, 0.004, TZ - 0.34, 0, 0.002, 0, "#cf9c44", { ao: 1 });
-  lift.add(plate.mesh(liftMats));
-  const tiles = [];
-  for (const { tile: fn } of FLOORS) {
-    await breathe();
-    const g = new THREE.Group(),
-      up = fn(g, liftMats);
-    const ghosts = [];
-    g.traverse((m) => {
-      if (m.isMesh && !m.isInstancedMesh && !m.userData.plain) ghosts.push(m);
-    });
-    ghosts.forEach((m) => {
-      const s = new THREE.Mesh(m.geometry, silhouetteMaterial);
-      s.renderOrder = 5;
-      s.userData.ghost = true;
-      m.add(s);
-    });
-    lift.add(g);
-    tiles.push({ g, up, ghosts: ghosts.map((m) => m.children.at(-1)) });
-  }
-  const lantern = createLantern(liftMats, paper, TX, TZ);
-  lift.add(lantern.group);
-  setLayer(lift, 3);
-  lantern.rope.layers.disable(3);
-  lantern.hidden.layers.disable(3);
+  const { group: lift, uniforms: liftU, tiles, lantern } = await createLift(FLOORS, scene, paper);
 
   /* ---------- baked light ---------- */
-  const only = (i, what) => {
-    lift.visible = what === "dyn";
-    floors.forEach((f) => {
-      f.g.visible = f.i === i;
-    });
-  };
-  const showAll = () => {
-    lift.visible = true;
-    floors.forEach((f) => {
-      f.g.visible = true;
-    });
-  };
-  const SH = 2048,
-    layerCam = (l, fn) => {
-      const P = THREE.OrthographicCamera.prototype,
-        o = P.updateMatrixWorld;
-      P.updateMatrixWorld = function (f) {
-        this.layers.set(l);
-        o.call(this, f);
-      };
-      try {
-        fn();
-      } finally {
-        P.updateMatrixWorld = o;
-      }
-    };
-  for (const f of floors) {
-    await breathe();
-    only(f.i, "static");
-    const rt = depthTarget(SH);
-    layerCam(2, () => {
-      renderDepth(
-        renderer,
-        scene,
-        rt,
-        f.u.uSunDir.value,
-        V(3.6, f.base + 1.6, -0.6),
-        11.5,
-        f.u.uSunM.value,
-      );
-      f.u.tSun.value = rt.depthTexture;
-      f.u.tAoF.value = bakeContact(renderer, scene, "y", f.base);
-      f.u.tAoW.value = bakeContact(renderer, scene, "x", f.base);
-    });
-    f.sunM = f.u.uSunM.value.clone();
-  }
-  const dynRT = depthTarget(1536);
-  shared.tDyn.value = dynRT.depthTexture;
-  showAll();
+  const lighting = await createSceneLighting(renderer, scene, lift, floors);
 
   /* ---------- view ---------- */
   scene.add(grainMask);
-  let howPan = 0,
-    howPanVelocity = 0,
-    headH = 70,
+  let headH = 70,
     W = 0,
     HT = 0,
     px = 100,
@@ -301,34 +173,13 @@ export async function startOfficeScene(canvas) {
     dpr = 1;
 
   const projectSpots = [[-1, -3.1], [4.7, 1.4], [4, -2.7]];
-  const pan = { r: 0, u: 0, vr: 0, vu: 0 };
+  const updateViewMotion = createViewMotion();
   let workHeight = copies[1].el.offsetHeight,
     barHeight = 0;
   const projectSize = new ResizeObserver(() => {
     workHeight = copies[1].el.offsetHeight;
   });
   projectSize.observe(copies[1].el);
-
-  function slide(dt) {
-    const spot = narrow && !ride && Math.abs(cur - 1) < 0.2 && projectSpots[state.open];
-    const middle = (copies[1].top + workHeight + HT - barHeight) / 2;
-    const targetR = spot ? spot[0] - cR : 0;
-    const targetU = spot ? spot[1] - cU + (middle - HT / 2) / px : 0;
-    if (still.matches) {
-      pan.r = targetR;
-      pan.u = targetU;
-      return;
-    }
-    for (const [position, velocity, target] of [["r", "vr", targetR], ["u", "vu", targetU]]) {
-      pan[velocity] += ((target - pan[position]) * 42 - pan[velocity] * 13) * dt;
-      pan[position] += pan[velocity] * dt;
-      if (Math.abs(target - pan[position]) < 0.002 && Math.abs(pan[velocity]) < 0.01) {
-        pan[position] = target;
-        pan[velocity] = 0;
-      }
-    }
-    if (pan.vr || pan.vu) moving = Math.max(moving, 3);
-  }
 
   function resize() {
     const w = root.clientWidth,
@@ -373,8 +224,8 @@ export async function startOfficeScene(canvas) {
     last = 0,
     moving = 0,
     active = -1,
-    ride = null,
-    glide = null,
+    ride: Ride | null = null,
+    glide: Glide | null = null,
     riding = false;
   let home = 0,
     zero = 0,
@@ -391,20 +242,20 @@ export async function startOfficeScene(canvas) {
   const timeline = CSS.supports("animation-timeline: scroll()"),
     hasEnd = "onscrollend" in window;
   const read = () => clamp(scrollY / leg, 0, N - 1),
-    jumpTo = (top) => {
+    jumpTo = (top: number) => {
       scrollTo({ top, behavior: "instant" });
       seen = read();
     };
-  const setHash = (i) => history.replaceState(null, "", `#${copies[i].id}`);
+  const setHash = (i: number) => history.replaceState(null, "", `#${copies[i].id}`);
   // `chosen`: this floor was picked by click or key. Only a new scroll gesture may change that, not the tail of the previous one.
-  const pick = (b) => {
+  const pick = (b: number) => {
     go(b);
     chosen = true;
   };
 
   const MIX = 0.32;
   // `back` is the floor to return to when the visitor changes their mind halfway.
-  function go(b, smooth = true, back = -1) {
+  function go(b: number, smooth = true, back = -1) {
     const wait = ride ? ride.wait : 0.45 * (tiles[home].out || 0);
     setHash(b);
     glide = null;
@@ -420,7 +271,7 @@ export async function startOfficeScene(canvas) {
     }
     // One floor is still dissolving into another: let that finish first.
     if (ride?.mixing) {
-      ride.next = [b, back];
+      ride.next = [b, !!back];
       return;
     }
     const from = ride ? ride.at : cur,
@@ -440,7 +291,8 @@ export async function startOfficeScene(canvas) {
     };
     cur = goal = b;
   }
-  function advance(dt) {
+  function advance(dt: number) {
+    if (!ride) throw new Error("Cannot advance without an active ride.");
     const step = dt * ride.rate,
       held = Math.min(step, ride.wait);
     ride.wait -= held;
@@ -467,7 +319,7 @@ export async function startOfficeScene(canvas) {
     s.away = ride.to !== s.tile;
     s.says = L.b ? lo : up + 1;
     s.renames = !!L.b && s.mix < 1;
-    const c = (x) => ease(x, 0.13, 0.86),
+    const c = (x: number) => ease(x, 0.13, 0.86),
       all =
         ride.legs.length > 1 && ride.k === 0
           ? 0
@@ -490,7 +342,7 @@ export async function startOfficeScene(canvas) {
   // between floors. Whoever scrolls on during a ride simply goes further: the lift heads for the floor the scrollbar is at.
   const COMMIT = 0.25,
     GAP = 180;
-  function settle(now) {
+  function settle(now: number) {
     const y = read(),
       moved = y - seen;
     seen = y;
@@ -564,7 +416,8 @@ export async function startOfficeScene(canvas) {
           : Math.min(2200, 700 + 1200 * Math.abs(past)),
       };
   }
-  function follow(now) {
+  function follow(now: number) {
+    if (!glide) throw new Error("Cannot follow without an active glide.");
     const u = clamp((now - glide.t0) / glide.T, 0, 1),
       e = u * u * (3 - 2 * u);
     jumpTo(lerp(glide.from, glide.to, e));
@@ -576,7 +429,7 @@ export async function startOfficeScene(canvas) {
     }
   }
   // Another push the same way hurries the lift along, a push the other way sends it back.
-  function nudge(dir, fresh, amount) {
+  function nudge(dir: number, fresh: boolean, amount: number) {
     if (!ride) return;
     if (dir === Math.sign(ride.to - ride.at)) {
       against = 0;
@@ -644,7 +497,7 @@ export async function startOfficeScene(canvas) {
     },
     { passive: true },
   );
-  for (const e of ["pointerup", "pointermove"])
+  for (const e of ["pointerup", "pointermove"] as const)
     addEventListener(
       e,
       (ev) => {
@@ -652,7 +505,7 @@ export async function startOfficeScene(canvas) {
       },
       { passive: true },
     );
-  const KEYS = {
+  const KEYS: Record<string, number> = {
     ArrowDown: 1,
     PageDown: 1,
     " ": 1,
@@ -682,7 +535,7 @@ export async function startOfficeScene(canvas) {
       to = clamp(at + step, 0, N - 1);
     if (to !== at) pick(to);
   });
-  for (const e of ["touchend", "touchcancel"])
+  for (const e of ["touchend", "touchcancel"] as const)
     addEventListener(
       e,
       (ev) => {
@@ -703,14 +556,14 @@ export async function startOfficeScene(canvas) {
       !(e.target instanceof Element)
     )
       return;
-    const a = e.target.closest('a[href^="#"]');
+    const a = e.target.closest<HTMLAnchorElement>('a[href^="#"]');
     if (!a || a.target || a.hasAttribute("download")) return;
     const i = copies.findIndex((c) => c.id === a.hash.slice(1));
     if (i < 0) return;
     e.preventDefault();
     if (location.hash !== a.hash) history.pushState(null, "", a.hash);
     pick(i);
-    copies[i].el.querySelector("h1,h2").focus({ preventScroll: true });
+    copies[i].el.querySelector<HTMLElement>("h1,h2")?.focus({ preventScroll: true });
   });
   addEventListener("popstate", () => {
     if (!root.classList.contains("live")) return;
@@ -722,12 +575,12 @@ export async function startOfficeScene(canvas) {
   });
   document.addEventListener("focusin", (e) => {
     if (!root.classList.contains("live")) return;
-    const i = copies.findIndex((c) => c.s.contains(e.target));
+    const i = copies.findIndex((c) => e.target instanceof Node && c.s.contains(e.target));
     if (i >= 0 && i !== home && !ride) go(i, false);
   });
 
   let aimed = -1;
-  const stops = $$(".shaft a"),
+  const stops = $$<HTMLAnchorElement>(".shaft a"),
     car = $(".shaft .car");
 
   const tick = createClockTicker(hands, still);
@@ -738,7 +591,7 @@ export async function startOfficeScene(canvas) {
     col2 = new THREE.Color(),
     pools = floors.map((f) => [...f.u.uPoolI.value]),
     shift = new THREE.Matrix4();
-  function place(f, y) {
+  function place(f: (typeof floors)[number], y: number) {
     if (f.y === y) return;
     f.y = y;
     f.g.position.y = y;
@@ -752,62 +605,57 @@ export async function startOfficeScene(canvas) {
     dim = new THREE.Color(dims.getPropertyValue("--dim").trim() || "#10201d");
   let power = still.matches || params.has("p") ? 1 : 0,
     clockT = 0;
-  function frame(now) {
-    if (contextLost) return;
-    requestAnimationFrame(frame);
-    if (document.hidden) return;
-    try {
-      settle(now);
-      const idle = moving <= 0 && !dirty && power >= 1 && !ride;
-      if (idle && now - last < 30) return;
-      const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
-      last = now;
-      if (glide) follow(now);
-      goal = still.matches
-        ? read()
-        : ride
-          ? ride.to
-          : clamp(home + read() - zero, 0, N - 1);
-      const d = goal - cur;
-      if (ride) moving = 12;
-      else {
-        cur =
-          still.matches || Math.abs(d) < 0.00015
-            ? goal
-            : cur + d * (1 - Math.exp(-dt * 10));
-        moving = Math.abs(d) > 0.0002 || glide ? 12 : moving - 1;
-      }
-      dirty = false;
-      clockT += still.matches ? 0 : dt;
-      shared.uTime.value = clockT;
-      tick();
-      if (power < 1) power = Math.min(1, power + dt / 1.7);
-      // The lights come up in one even fade.
-      shared.uPower.value =
-        power >= 1 ? 1 : lerp(DIM, 1, smoothstep(power, 0, 1));
-      const s = ride ? advance(dt) : byScroll(cur),
-        apart = !!ride || Math.abs(zero - home) * leg > 1;
-      if (apart !== riding) {
-        riding = apart;
-        root.classList.toggle("riding", riding);
-        if (timeline && !riding) root.classList.remove("top", "bottom");
-      }
-      render(s, clockT, dt);
-    } catch (error) {
-      failScene("Office scene failed; showing the stills.", error);
+  function frame(now: number): boolean {
+    if (contextLost) return false;
+    settle(now);
+    const idle = moving <= 0 && !dirty && power >= 1 && !ride;
+    if (idle && now - last < 30) return true;
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now;
+    if (glide) follow(now);
+    goal = still.matches
+      ? read()
+      : ride
+        ? ride.to
+        : clamp(home + read() - zero, 0, N - 1);
+    const d = goal - cur;
+    if (ride) moving = 12;
+    else {
+      cur =
+        still.matches || Math.abs(d) < 0.00015
+          ? goal
+          : cur + d * (1 - Math.exp(-dt * 10));
+      moving = Math.abs(d) > 0.0002 || glide ? 12 : moving - 1;
     }
+    dirty = false;
+    clockT += still.matches ? 0 : dt;
+    shared.uTime.value = clockT;
+    tick();
+    if (power < 1) power = Math.min(1, power + dt / 1.7);
+    // The lights come up in one even fade.
+    shared.uPower.value =
+      power >= 1 ? 1 : lerp(DIM, 1, smoothstep(power, 0, 1));
+    const s = ride ? advance(dt) : byScroll(cur),
+      apart = !!ride || Math.abs(zero - home) * leg > 1;
+    if (apart !== riding) {
+      riding = apart;
+      root.classList.toggle("riding", riding);
+      if (timeline && !riding) root.classList.remove("top", "bottom");
+    }
+    render(s, clockT, dt);
+    return true;
   }
-  function act(s, T, live, dt) {
+  function act(s: ScenePose, T: number, live: boolean, dt: number) {
     const t = tiles[s.tile],
       free = s.tile === s.up ? 1 - ease(s.t, 0.02, 0.15) : ease(s.t, 0.88, 1);
     t.out = t.up?.(T, live, dt, {
       free,
-      away: s.away,
+      away: !!s.away,
       rest: calm || still.matches,
     });
     calm = false;
   }
-  function render(s, T, dt) {
+  function render(s: ScenePose, T: number, dt: number) {
     const y1 = s.y0 - H,
       blend = s.old >= 0,
       at = ride ? ride.to : clamp(Math.round(cur), 0, N - 1);
@@ -822,7 +670,7 @@ export async function startOfficeScene(canvas) {
     floors.forEach((f) => {
       const y = shown.get(f.i);
       f.g.visible = y !== undefined;
-      if (!f.g.visible) return;
+      if (y === undefined) return;
       place(f, y);
       grainSide(
         f.mats,
@@ -871,10 +719,13 @@ export async function startOfficeScene(canvas) {
       g.visible = ghost;
     });
     if (liftU.uIndex.value !== s.tile || dirtyLift) {
-      for (const k of ["uIndex", "uBase", "uAmb", "uSun"])
+      for (const k of ["uIndex", "uBase", "uAmb", "uSun"] as const)
         liftU[k].value = fu[k].value;
-      for (const k of ["uSunDir", "uSunCol", "uShade", "uWin", "uPane"])
-        liftU[k].value.copy(fu[k].value);
+      liftU.uSunDir.value.copy(fu.uSunDir.value);
+      liftU.uSunCol.value.copy(fu.uSunCol.value);
+      liftU.uShade.value.copy(fu.uShade.value);
+      liftU.uWin.value.copy(fu.uWin.value);
+      liftU.uPane.value.copy(fu.uPane.value);
       liftU.tSun.value = fu.tSun.value;
       liftU.uSunM.value = fu.uSunM.value;
       liftU.uPools.value = fu.uPools.value;
@@ -925,17 +776,7 @@ export async function startOfficeScene(canvas) {
       f.g.visible = f.i === near;
     });
     grainMask.visible = false;
-    layerCam(3, () =>
-      renderDepth(
-        renderer,
-        scene,
-        dynRT,
-        af.u.uSunDir.value,
-        V(4.2, af.y + 1.4, 0),
-        7.5,
-        shared.uDynM.value,
-      ),
-    );
+    lighting.renderDynamic(af);
     floors.forEach((f, i) => {
       f.g.visible = vis[i];
     });
@@ -945,16 +786,16 @@ export async function startOfficeScene(canvas) {
     const howPanTarget = howCopy && narrow && !ride && Math.abs(cur - howIndex) < 0.2
       ? clamp(howCopy.top + howCopy.el.offsetHeight + 58 - (HT / 2 - (0.45 - cU) * px), 0, 64) / px
       : 0;
-    if (still.matches) {
-      howPan = howPanTarget;
-      howPanVelocity = 0;
-    } else {
-      howPanVelocity += ((howPanTarget - howPan) * 42 - howPanVelocity * 13) * dt;
-      howPan += howPanVelocity * dt;
-    }
-    slide(dt);
+    const spot = narrow && !ride && Math.abs(cur - 1) < 0.2 && projectSpots[state.open];
+    const middle = (copies[1].top + workHeight + HT - barHeight) / 2;
+    const pan = updateViewMotion({
+      how: howPanTarget,
+      r: spot ? spot[0] - cR : 0,
+      u: spot ? spot[1] - cU + (middle - HT / 2) / px : 0,
+    }, dt, still.matches);
+    if (pan.moving) moving = Math.max(moving, 3);
     const unit = 1 / (px * dpr),
-      camU = Math.round((cU + howPan + s.camY * 0.8164966) / unit) * unit,
+      camU = Math.round((cU + pan.how + s.camY * 0.8164966) / unit) * unit,
       camR = Math.round((cR + pan.r) / unit) * unit,
       panU = Math.round(pan.u / unit) * unit;
     K.set(0, 0, 0).addScaledVector(R, camR).addScaledVector(U, camU + panU);
@@ -1014,11 +855,12 @@ export async function startOfficeScene(canvas) {
   }
   let dirtyLift = true;
 
-  const projects = $$("#work details.project");
+  const projects = $$<HTMLDetailsElement>("#work details.project");
   state.open = projects.findIndex((project) => project.open);
   state.sel = state.open;
   document.addEventListener("project-selection", (event) => {
     if (contextLost) return;
+    if (!(event instanceof CustomEvent) || typeof event.detail?.open !== "number" || typeof event.detail?.selected !== "number") return;
     state.open = event.detail.open;
     state.sel = event.detail.selected;
     dirty = true;
@@ -1052,7 +894,7 @@ export async function startOfficeScene(canvas) {
     setTimeout(
       () => {
         last = performance.now();
-        requestAnimationFrame(frame);
+        startSceneLoop(frame, failScene, () => contextLost);
       },
       still.matches ? 0 : 260,
     );

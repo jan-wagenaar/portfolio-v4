@@ -17,6 +17,24 @@ export interface RideLeg {
   oldUp?: boolean;
 }
 
+export interface ScenePose {
+  up: number;
+  lo: number;
+  y0: number;
+  t: number;
+  close: number;
+  cabin: number;
+  camY: number;
+  tile: number;
+  old: number;
+  oldUp?: boolean;
+  mix: number;
+  says: number;
+  at: number;
+  away?: boolean;
+  renames?: boolean;
+}
+
 export function createRideGeometry(floorCount: number, floorHeight: number) {
   function ease(t: number, start: number, end: number) {
     const x = clamp((t - start) / (end - start), 0, 1);
@@ -59,7 +77,7 @@ export function createRideGeometry(floorCount: number, floorHeight: number) {
     return legs;
   }
 
-  function pose(up: number, lo: number, y0: number, t: number) {
+  function pose(up: number, lo: number, y0: number, t: number): ScenePose {
     const y1 = y0 - floorHeight;
     const close = ease(t, 0.03, 0.2) * (1 - ease(t, 0.83, 0.97));
     const cabin = lerp(y0, y1, ease(t, 0.13, 0.86));

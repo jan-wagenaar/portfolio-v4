@@ -1,4 +1,5 @@
 import { DESK, roomDesk, tileDesk } from "./desk.js";
+import type { FloorDefinition } from "./types";
 
 const WORK = {
   n: 4,
@@ -131,7 +132,7 @@ const scenes = [
   },
 ];
 
-export function loadFloorScenes() {
+export function loadFloorScenes(): Promise<FloorDefinition[]> {
   return Promise.all(
     scenes.map(async ({ palette, load }) => ({
       ...palette,

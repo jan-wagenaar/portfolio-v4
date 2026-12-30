@@ -3,6 +3,7 @@ import { Kit, V, loft, rng } from "./geometry.js";
 import { thumb } from "./person.js";
 import { cup, lounge } from "./desk.js";
 import { janAt } from "./personPlacement";
+import type { Point3, SceneMaterials } from "./types";
 
 const bone = "#efe6d2",
   ink = "#1d1719",
@@ -16,11 +17,11 @@ const STAIR = {
   run: 2.05,
   rise: 0.32,
   n: 9,
-  h(z) {
+  h(z: number) {
     return this.rise * (Math.floor((this.z0 - z) / this.run) + 1);
   },
 };
-function tileExp(g, mats) {
+function tileExp(g: THREE.Group, mats: SceneMaterials) {
   const k = new Kit(),
     cx = -0.14,
     cz = 0.2,
@@ -57,7 +58,7 @@ function tileExp(g, mats) {
         "#1d4256",
         { ao: 1 },
       );
-      const prof = [
+      const prof: [number, number][] = [
         [0, 0],
         [0, 0.012],
         [0.02, 0.024],
@@ -96,7 +97,7 @@ function tileExp(g, mats) {
   book.rotation.z = tilt;
   // The turning page is five hinged strips, so it bends on its way over.
   const page = new THREE.Group(),
-    strips = [],
+    strips: THREE.Group[] = [],
     N = 5,
     sw = (pw - 0.004) / N;
   page.position.y = 0.026;
@@ -117,17 +118,18 @@ function tileExp(g, mats) {
   // Each hand carries its half by the outer edge: fingers flat under the cover, thumb over the rim onto the margin.
   const cs = Math.cos(tilt),
     sn = Math.sin(tilt),
-    dir = (x, y, z) => V(x * cs - y * sn, x * sn + y * cs, z),
-    half = (s, u, w, n) =>
+    dir = (x: number, y: number, z: number) => V(x * cs - y * sn, x * sn + y * cs, z),
+    half = (s: number, u: number, w: number, n: number) =>
       dir(
         u,
         Math.cos(fold) * n + Math.sin(fold) * w,
         s * (Math.cos(fold) * w - Math.sin(fold) * n),
       );
-  const arm = (s) => ({
-      h: half(s, -0.078, 0.2, -0.0215).add(B).toArray(),
-      d: half(s, 0.75, -0.66, 0).toArray(),
-      p: half(s, 0, 0, 1).toArray(),
+  const point = (v: THREE.Vector3): Point3 => [v.x, v.y, v.z];
+  const arm = (s: number) => ({
+      h: point(half(s, -0.078, 0.2, -0.0215).add(B)),
+      d: point(half(s, 0.75, -0.66, 0)),
+      p: point(half(s, 0, 0, 1)),
     }),
     L = arm(-1),
     Rt = arm(1);
@@ -154,12 +156,12 @@ function tileExp(g, mats) {
     pR: -0.3,
     yR: 0.1,
   });
-  const thumbs = {};
+  const thumbs = new Map<"L" | "R", THREE.Object3D>();
   for (const [s, z] of [
     ["L", 1],
     ["R", -1],
-  ]) {
-    const root = [0, 0.02, 0.022 * z],
+  ] as const) {
+    const root: Point3 = [0, 0.02, 0.022 * z],
       th = thumb(new Kit(), [
         [0, 0, 0],
         [0.027, 0.024, 0.02 * z],
@@ -168,18 +170,18 @@ function tileExp(g, mats) {
         [0.0515, 0.092, 0.007 * z],
       ]).mesh(mats);
     th.position.set(...root);
-    thumbs[s] = th;
+    thumbs.set(s, th);
     j.arm[s].hand.add(th);
   }
   j.g.add(book);
   g.add(j.g);
   const S = THREE.MathUtils.smoothstep;
-  return (t) => {
+  return (t: number) => {
     // Reads down the page, lifts a thumb to let it turn, and sometimes looks up. The book never leaves his hands.
     const c = (t / 13 + 0.1) % 1,
       w = S(c, 0.52, 0.65),
       v = S(c, 0.74, 0.79) * (1 - S(c, 0.93, 0.98)),
-      up = (a, b, d, e) => S(c, a, b) * (1 - S(c, d, e));
+      up = (a: number, b: number, d: number, e: number) => S(c, a, b) * (1 - S(c, d, e));
     page.visible = c > 0.52 && c < 0.65;
     const curl = 0.32 * Math.sin(w * Math.PI) * (w < 0.5 ? 1 : -0.6);
     strips.forEach((h, i) => {
@@ -187,17 +189,17 @@ function tileExp(g, mats) {
         ? -curl * (1 - 2 * w * (w < 0.5 ? 1 : 0)) * 0.9
         : -(0.22 + (Math.PI - 0.44) * w - curl * 1.2);
     });
-    thumbs.R.rotation.z = -0.42 * up(0.49, 0.52, 0.57, 0.61);
-    thumbs.L.rotation.z = -0.42 * up(0.58, 0.61, 0.645, 0.67);
+    thumbs.get("R")!.rotation.z = -0.42 * up(0.49, 0.52, 0.57, 0.61);
+    thumbs.get("L")!.rotation.z = -0.42 * up(0.58, 0.61, 0.645, 0.67);
     j.head.rotation.y = -0.1 + 0.07 * Math.sin(t * 1.5) * (1 - v) - 0.5 * v;
     j.head.rotation.z = -0.6 - 0.04 * Math.sin(t * 0.4) + 0.42 * v;
     j.footPitch.R = -0.3 + 0.07 * Math.sin(t * 1.7);
     j.solve();
   };
 }
-function phone(k, x, y, z, s, col) {
+function phone(k: Kit, x: number, y: number, z: number, s: number, col: string) {
   const tilt = -0.72,
-    on = (u, v, h) => [
+    on = (u: number, v: number, h: number) => [
       (0.11 + Math.sin(-tilt) * h - Math.cos(tilt) * u) * s,
       (0.13 + Math.cos(tilt) * h + Math.sin(-tilt) * u) * s,
       v * s,
@@ -210,14 +212,14 @@ function phone(k, x, y, z, s, col) {
           [0.02, 0.045, 0, 0.23, 0.23],
           [-0.05, 0.2, 0, 0.115, 0.17],
           [-0.05, 0.225, 0, 0.1, 0.16],
-        ].map((r) => r.map((v) => v * s)),
+        ].map(([x, y, z, dx, dz]): [number, number, number, number, number] => [x * s, y * s, z * s, dx * s, dz * s]),
         28,
         7,
       ),
       col,
       { edges: 0 },
     );
-    const disc = (r, h, t, c, u = 0, v = 0) => {
+    const disc = (r: number, h: number, t: number, c: string, u = 0, v = 0) => {
       const p = on(u, v, h);
       k.add(new THREE.CylinderGeometry(r * s, r * s, t * s, 28), c, {
         x: p[0],
@@ -251,7 +253,7 @@ function phone(k, x, y, z, s, col) {
       k.ball(0.06 * s, -0.05 * s, 0.225 * s, q * s, col);
   });
 }
-function roomExp(k) {
+function roomExp(k: Kit) {
   const S = STAIR,
     X = (S.x0 + S.x1) / 2,
     W = S.x1 - S.x0;
@@ -264,8 +266,8 @@ function roomExp(k) {
       ao: 1,
     });
   }
-  const top = (i) => S.rise * (i + 1),
-    zc = (i) => S.z0 - S.run * (i + 0.5);
+  const top = (i: number) => S.rise * (i + 1),
+    zc = (i: number) => S.z0 - S.run * (i + 0.5);
   // 1 Design school: a chair at model scale
   k.at(1.15, top(0), zc(0), 0.4, () => {
     k.box(0.62, 0.035, 0.6, 0, 0.46, 0, "#e8c58a", { rz: -0.06 });
@@ -336,13 +338,13 @@ function roomExp(k) {
     basket(k);
   });
 }
-function basket(k) {
+function basket(k: Kit) {
   const col = "#2f6480",
     dark = "#1d4256",
     h = 0.46,
     B = [0.29, 0.43],
     T = [0.37, 0.54],
-    at = (u, y) => {
+    at = (u: readonly [number, number], y: number): Point3 => {
       const t = y / h;
       return [
         (B[0] + (T[0] - B[0]) * t) * u[0],
@@ -352,7 +354,7 @@ function basket(k) {
     };
   // Moulded bottom, slatted sides that flare out, a solid band and a rolled rim
   k.box(B[0] * 2, 0.03, B[1] * 2, 0, 0.02, 0, dark, { edges: 0 });
-  const wall = (n, side) => {
+  const wall = (n: number, side: (v: number) => readonly [number, number]) => {
     for (let i = 0; i <= n; i++) {
       const v = (i / n) * 2 - 1,
         a = at(side(v), 0.02),
@@ -364,7 +366,7 @@ function basket(k) {
     wall(8, (v) => [s, v]);
     wall(6, (v) => [v, s]);
   }
-  const ring = (y, w, t, c = col) => {
+  const ring = (y: number, w: number, t: number, c = col) => {
     const a = at([1, 1], y + t / 2);
     for (const s of [-1, 1]) {
       k.box(w, t, a[2] * 2 + w, s * a[0], y, 0, c, { edges: 0 });
@@ -420,7 +422,7 @@ function basket(k) {
     [0.16, 0.34, 0.31, 0.1, "#e0803a"],
     [0.02, 0.34, 0.28, 0.095, "#d86f2f"],
     [0.1, 0.44, 0.2, 0.095, "#e88f45"],
-  ]) {
+  ] as const) {
     k.ball(r, x, y, z, c);
     k.ball(0.012, x + 0.01, y + r * 0.98, z, "#5a6a35");
   }
