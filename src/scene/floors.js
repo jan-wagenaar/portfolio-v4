@@ -49,6 +49,31 @@ const scenes = [
   },
   {
     palette: {
+      n: 3,
+      key: "how",
+      name: "How I work",
+      wall: "#8c581b",
+      floor: "#a56c25",
+      stripe: "#1f5f63",
+      shade: "#6d3a55",
+      amb: 0.36,
+      sun: 0.78,
+      sunCol: "#ffe0a0",
+      sunDir: [0.5, 0.62, -0.62],
+      win: [-5.4, 4.2, -1.4, 4.2],
+      pane: [1.6, 0.7],
+      pools: [
+        [5.4, 5.4, 4.6, 3.2, 0.5],
+        [1.6, 5, -5.4, 3, 0.35],
+      ],
+    },
+    load: async () => {
+      const { roomHow, tileHow } = await import("./how.js");
+      return { room: roomHow, tile: tileHow };
+    },
+  },
+  {
+    palette: {
       n: 2,
       key: "experience",
       name: "Experience",

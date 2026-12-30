@@ -29,7 +29,15 @@ export async function startOfficeScene(canvas) {
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const params = new URLSearchParams(location.search),
     DIM = 0.12;
-  const state = { sel: -1, open: -1 };
+  const state = {
+    sel: -1,
+    open: -1,
+    tool: $$(".tools button").findIndex((button) => button.getAttribute("aria-pressed") === "true"),
+    reducedMotion: still.matches,
+  };
+  document.addEventListener("how-selection", (event) => {
+    state.tool = event.detail;
+  });
   const FLOORS = await loadFloorScenes(),
     N = FLOORS.length;
   const geometry = createRideGeometry(N, H);
@@ -37,6 +45,7 @@ export async function startOfficeScene(canvas) {
   const between = (position) => geometry.between(position, still.matches);
   const byScroll = (position) => geometry.at(position, still.matches);
   const copies = $$(".floor").map((s) => ({ s, el: $(".copy", s), id: s.id }));
+  const howIndex = copies.findIndex((copy) => copy.id === "how");
   if (N < 2 || copies.length !== N || FLOORS.some((floor, i) => floor.key !== copies[i].id || !copies[i].el)) {
     throw new Error("Floor content and scene registrations must match in order.");
   }
@@ -277,7 +286,9 @@ export async function startOfficeScene(canvas) {
 
   /* ---------- view ---------- */
   scene.add(grainMask);
-  let headH = 70,
+  let howPan = 0,
+    howPanVelocity = 0,
+    headH = 70,
     W = 0,
     HT = 0,
     px = 100,
@@ -905,6 +916,7 @@ export async function startOfficeScene(canvas) {
             : 1;
         iP[j] += (pools[f.i][j] * near * pick - iP[j]) * Math.min(1, dt * 7);
       }
+      state.reducedMotion = still.matches;
       f.update?.(T, state, dt);
     });
     // Moving shadows
@@ -932,8 +944,19 @@ export async function startOfficeScene(canvas) {
     });
     grainMask.visible = blend;
     // Camera, snapped to device pixels so the grain sits still
+    const howCopy = copies[howIndex];
+    const howPanTarget = howCopy && narrow && !ride && Math.abs(cur - howIndex) < 0.2
+      ? clamp(howCopy.top + howCopy.el.offsetHeight + 58 - (HT / 2 - (0.45 - cU) * px), 0, 64) / px
+      : 0;
+    if (still.matches) {
+      howPan = howPanTarget;
+      howPanVelocity = 0;
+    } else {
+      howPanVelocity += ((howPanTarget - howPan) * 42 - howPanVelocity * 13) * dt;
+      howPan += howPanVelocity * dt;
+    }
     const unit = 1 / (px * dpr),
-      camU = Math.round((cU + s.camY * 0.8164966) / unit) * unit,
+      camU = Math.round((cU + howPan + s.camY * 0.8164966) / unit) * unit,
       camR = Math.round(cR / unit) * unit;
     K.set(0, 0, 0).addScaledVector(R, camR).addScaledVector(U, camU);
     cam.position.copy(K).addScaledVector(DIR, 90);

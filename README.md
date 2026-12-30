@@ -1,7 +1,7 @@
 # Portfolio v4
 
-Static Astro and TypeScript site with owner-approved Desk, Selected work, Experience,
-Off the clock and Coffee scenes and still fallbacks.
+Static Astro and TypeScript site with owner-approved Desk, Selected work, How I work,
+Experience, Off the clock and Coffee scenes and still fallbacks.
 
 ## Code and styling conventions
 
@@ -51,8 +51,7 @@ The page is the fallback for visitors without JavaScript or WebGL, or when the s
 A floor uses a full-page still when both `src/assets/stills/<floor>-wide.webp` (1600×1000)
 and `<floor>-narrow.webp` (780×1688, portrait viewports) exist, otherwise the generic
 `public/desk.svg` illustration. Owner-approved stills are committed for `desk`, `work`,
-`how`, `experience`, `off` and `coffee`; Desk, Selected work, Experience, Off the
-clock and Coffee are wired in.
+`how`, `experience`, `off` and `coffee`; all six floors are wired in.
 
 ## Adding a floor
 
