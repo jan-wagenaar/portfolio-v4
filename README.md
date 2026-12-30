@@ -25,5 +25,13 @@ To capture the rebuilt Desk locally, run `pnpm run build`, start
 in another terminal. It saves privacy-safe screenshots, a short motion recording, and
 measurements under `docs/baseline/captures/`.
 
+## Fallback backdrop
+
+The page is the fallback for visitors without JavaScript or WebGL, or when the scene fails.
+A floor uses a full-page still when both `src/assets/stills/<floor>-wide.webp` (1600×1000)
+and `<floor>-narrow.webp` (780×1688, portrait viewports) exist, otherwise the generic
+`public/desk.svg` illustration. Owner-approved stills are committed for `desk`, `work`,
+`how`, `experience`, `off` and `coffee`; only Desk is wired in.
+
 See [Desk baseline evidence](docs/baseline/desk.md) and the [existing static asset pilot
 findings](docs/research/prebuilt-assets-pilot.md) for what has and has not been measured.

@@ -1,0 +1,37 @@
+:root {
+  --color-backdrop: #24483e;
+  --color-backdrop-rgb: 36 72 62;
+  --color-scrim-rgb: 20 42 36;
+  --color-text: #f4f1e7;
+  --color-text-muted: #cfe0d4;
+  --color-focus: #f3c976;
+
+  color: var(--color-text);
+  background: var(--color-backdrop);
+  font-family: "DM Sans", "Segoe UI", sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+a:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
