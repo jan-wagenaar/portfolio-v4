@@ -6,13 +6,15 @@ test("Desk stays readable and useful without JavaScript", async ({ browser }) =>
 
   await page.goto("./", { waitUntil: "domcontentloaded" });
 
-  await expect(page.getByRole("heading", { name: "Desk" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jan Wagenaar" })).toBeVisible();
+  await expect(page.getByText("(Frontend) developer")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Take the lift down" })).toHaveAttribute("href", "#work");
   await expect(page.locator("#desk-scene")).toBeVisible();
   await expect(page.locator("#desk-scene img")).toHaveAttribute("alt", "");
   await expect
     .poll(() => page.locator("#desk-scene img").evaluate((image) => image.naturalWidth))
     .toBeGreaterThan(0);
-  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.locator("canvas")).toBeHidden();
 
   await context.close();
 });
@@ -32,11 +34,10 @@ for (const viewport of [
     expect(scene.x + scene.width).toBe(viewport.width);
     expect(scene.y + scene.height).toBeGreaterThan(viewport.height - 6);
 
-    await expect(page.getByText("A quiet desk to begin")).toBeInViewport();
-    const link = page.getByRole("navigation", { name: "Floors" }).getByRole("link", { name: "Desk" });
+    await expect(page.getByText("I build web applications.", { exact: false })).toBeInViewport();
+    const link = page.getByRole("link", { name: "Take the lift down" });
     await expect(link).toBeInViewport();
-    await link.click();
-    await expect(page).toHaveURL(/#desk$/);
+    await expect(link).toHaveAttribute("href", "#work");
 
     await context.close();
   });
@@ -53,15 +54,37 @@ test("Desk stays visible when WebGL is unavailable", async ({ page }) => {
 
   await page.goto("./", { waitUntil: "domcontentloaded" });
 
-  await expect(page.getByRole("heading", { name: "Desk" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jan Wagenaar" })).toBeVisible();
   await expect(page.locator("#desk-scene")).toBeVisible();
-  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.locator("canvas")).toBeHidden();
 });
 
-test("Desk motion remains subtle by default and stops for reduced-motion visitors", async ({
+test("Desk presents its office scene when WebGL is available", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("./", { waitUntil: "domcontentloaded" });
+
+  await expect(page.locator("canvas[aria-hidden='true']")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole("heading", { name: "Jan Wagenaar", level: 1 })).toBeVisible();
+});
+
+test("Desk falls back to the still if the graphics context is lost", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./", { waitUntil: "domcontentloaded" });
+  const scene = page.locator("canvas[aria-hidden='true']");
+  await expect(scene).toBeVisible({ timeout: 90_000 });
+
+  await scene.dispatchEvent("webglcontextlost");
+
+  await expect(scene).toBeHidden();
+  await expect(page.locator("#desk-scene")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jan Wagenaar" })).toBeVisible();
+});
+
+test("The fallback remains still for reduced-motion visitors", async ({
   browser,
 }) => {
-  const normalContext = await browser.newContext();
+  const normalContext = await browser.newContext({ javaScriptEnabled: false });
   const normalPage = await normalContext.newPage();
   await normalPage.goto("./", { waitUntil: "domcontentloaded" });
   // Only the generic illustration drifts; a rendered still stays still.
@@ -72,7 +95,10 @@ test("Desk motion remains subtle by default and stops for reduced-motion visitor
     )
     .toBe(backdrop === "still" ? "none" : "desk-drift");
 
-  const reducedContext = await browser.newContext({ reducedMotion: "reduce" });
+  const reducedContext = await browser.newContext({
+    javaScriptEnabled: false,
+    reducedMotion: "reduce",
+  });
   const reducedPage = await reducedContext.newPage();
   await reducedPage.goto("./", { waitUntil: "domcontentloaded" });
   const reducedMotion = await reducedPage.locator("#desk-scene").evaluate((scene) => {
@@ -86,12 +112,15 @@ test("Desk motion remains subtle by default and stops for reduced-motion visitor
 });
 
 test("Desk fits a narrow mobile viewport without horizontal scrolling", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    javaScriptEnabled: false,
+  });
   const page = await context.newPage();
 
   await page.goto("./", { waitUntil: "domcontentloaded" });
 
-  await expect(page.getByRole("heading", { name: "Desk" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jan Wagenaar" })).toBeVisible();
   const dimensions = await page.evaluate(() => ({
     content: document.documentElement.scrollWidth,
     viewport: document.documentElement.clientWidth,
@@ -106,14 +135,14 @@ test("Desk exposes social preview metadata without asserting an unknown domain",
 }) => {
   await page.goto("./", { waitUntil: "domcontentloaded" });
 
-  await expect(page).toHaveTitle("Desk | Portfolio");
+  await expect(page).toHaveTitle("Jan Wagenaar, (frontend) developer");
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     "content",
-    "A quiet desk to begin exploring the portfolio."
+    "Jan Wagenaar builds web applications. Take the lift down through his office."
   );
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
     "content",
-    "Desk | Portfolio"
+    "Jan Wagenaar, (frontend) developer"
   );
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
     "content",

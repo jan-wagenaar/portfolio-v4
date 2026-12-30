@@ -1,0 +1,38 @@
+<script is:inline>
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.documentElement.classList.add("desk-scene-loading");
+    setTimeout(() => document.documentElement.classList.remove("desk-scene-loading"), 15000);
+  }
+</script>
+<canvas class="scene" aria-hidden="true"></canvas>
+
+<script>
+  import { startDeskScene } from "../scene/deskScene";
+
+  const canvas = document.querySelector<HTMLCanvasElement>("canvas.scene");
+  if (canvas) {
+    startDeskScene(canvas).catch((error: unknown) => {
+      document.documentElement.classList.remove("desk-scene-loading");
+      console.error("Could not initialize the Desk scene", error);
+    });
+  }
+</script>
+
+<style>
+  .scene {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .scene[data-ready] {
+    visibility: visible;
+  }
+
+  :global(html.desk-scene-loading) :global(#desk-scene) {
+    filter: brightness(0.12);
+  }
+</style>

@@ -1,14 +1,8 @@
 ---
-import FloorFallback from "../components/FloorFallback.astro";
-import { siteAssetPath } from "../lib/site-base";
+import Desk from "../components/Desk.astro";
 import "../styles/global.css";
 
-const description = "A quiet desk to begin exploring the portfolio.";
-const deskIllustration = {
-  src: siteAssetPath("/desk.svg", import.meta.env.BASE_URL),
-  width: 720,
-  height: 520,
-};
+const description = "Jan Wagenaar builds web applications. Take the lift down through his office.";
 ---
 
 <!doctype html>
@@ -17,19 +11,19 @@ const deskIllustration = {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <title>Desk | Portfolio</title>
+    <title>Jan Wagenaar, (frontend) developer</title>
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Desk | Portfolio" />
+    <meta property="og:title" content="Jan Wagenaar, (frontend) developer" />
     <meta property="og:description" content={description} />
     <meta name="twitter:card" content="summary" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
-    <FloorFallback floor="desk" title="Desk" lead={description} illustration={deskIllustration} />
+    <Desk />
   </body>
 </html>

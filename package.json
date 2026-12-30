@@ -20,6 +20,7 @@
     "@astrojs/check": "0.9.12",
     "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
+    "@types/three": "0.188.0",
     "astro": "7.5.4",
     "three": "0.188.0",
     "typescript": "6.0.3",

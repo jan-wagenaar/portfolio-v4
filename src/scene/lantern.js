@@ -1,0 +1,110 @@
+import * as THREE from "three";
+import { Kit } from "./geometry.js";
+import { lanternMaterial } from "./materials.js";
+
+function pleatedShade(width, depth, folds) {
+  const points = [];
+  const radius = 0.42;
+  for (const [x, z, start] of [
+    [1, 1, 0],
+    [-1, 1, 1],
+    [-1, -1, 2],
+    [1, -1, 3],
+  ]) {
+    for (let i = 0; i <= 9; i++) {
+      const angle = ((start + i / 9) * Math.PI) / 2;
+      points.push([
+        x * (width / 2 - radius),
+        z * (depth / 2 - radius),
+        Math.cos(angle),
+        Math.sin(angle),
+      ]);
+    }
+  }
+  const positions = [],
+    heights = [],
+    levels = folds * 2;
+  const at = (level, index) => {
+    const point = points[index % points.length];
+    const r = radius - (level % 2 ? 0.1 : 0);
+    return [point[0] + point[2] * r, level / levels, point[1] + point[3] * r];
+  };
+  for (let level = 0; level < levels; level++) {
+    for (let i = 0; i < points.length; i++) {
+      const a = at(level, i),
+        b = at(level, i + 1),
+        c = at(level + 1, i),
+        d = at(level + 1, i + 1);
+      positions.push(...a, ...c, ...b, ...b, ...c, ...d);
+      heights.push(a[1], c[1], b[1], b[1], c[1], d[1]);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3),
+  );
+  geometry.setAttribute("t", new THREE.Float32BufferAttribute(heights, 1));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+export function createDeskLantern(materials, width, depth, height) {
+  const group = new THREE.Group();
+  const uniforms = { closed: { value: 0 }, on: { value: 1 } };
+  const shade = new THREE.Mesh(
+    pleatedShade(width - 0.16, depth - 0.16, 15),
+    lanternMaterial(uniforms),
+  );
+  shade.position.y = height;
+  shade.scale.y = 0.42;
+  shade.renderOrder = 3;
+  group.add(shade);
+
+  const cap = new Kit();
+  cap.box(width - 0.1, 0.09, depth - 0.1, 0, 0, 0, "#4a2f1e", { ao: 1 });
+  cap.box(width - 0.5, 0.05, depth - 0.5, 0, 0.09, 0, "#5d3b24", { ao: 1 });
+  cap.cyl(0.2, 0.2, 0.12, 0, 0.13, 0, "#c79a4a", { ao: 1 });
+  for (const side of [-1, 1])
+    cap.box(0.16, 0.2, 0.18, 0, -0.04, side * (depth / 2 + 0.05), "#c79a4a", {
+      ao: 1,
+    });
+  const capMesh = cap.mesh(materials);
+  capMesh.position.y = height + 0.42;
+  group.add(capMesh);
+
+  const hem = new Kit();
+  for (const side of [-1, 1]) {
+    hem.box(
+      width - 0.12,
+      0.05,
+      0.06,
+      0,
+      0,
+      side * (depth / 2 - 0.09),
+      "#4a2f1e",
+      { ao: 1 },
+    );
+    hem.box(
+      0.06,
+      0.05,
+      depth - 0.12,
+      side * (width / 2 - 0.09),
+      0,
+      0,
+      "#4a2f1e",
+      { ao: 1 },
+    );
+  }
+  const hemMesh = hem.mesh(materials);
+  hemMesh.position.y = height - 0.02;
+  group.add(hemMesh);
+
+  const rope = new Kit();
+  for (const side of [-0.09, 0.09])
+    rope.rod([0, 0, side], [0, 60, side], 0.018, "#2a201a", { ao: 1 });
+  const ropeMesh = rope.mesh(materials);
+  ropeMesh.position.y = height + 0.62;
+  group.add(ropeMesh);
+  return { group, rope: ropeMesh };
+}

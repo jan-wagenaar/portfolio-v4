@@ -1,6 +1,6 @@
 # Portfolio v4
 
-Static Astro and TypeScript site, currently establishing the privacy-safe Desk baseline.
+Static Astro and TypeScript site with an owner-approved Desk scene and still fallback.
 
 ## Code and styling conventions
 
@@ -40,8 +40,9 @@ owner initiates that work.
 
 To capture the rebuilt Desk locally, run `pnpm run build`, start
 `pnpm run preview -- --host 127.0.0.1 --port 4321`, then run `pnpm run baseline:capture`
-in another terminal. It saves privacy-safe screenshots, a short motion recording, and
-measurements under `docs/baseline/captures/`.
+in another terminal. It saves screenshots, a motion recording, and measurements under
+`docs/baseline/captures/`. For a subpath build, set `BASELINE_URL` to
+`http://127.0.0.1:4321/portfolio-v4/` when capturing.
 
 ## Fallback backdrop
 

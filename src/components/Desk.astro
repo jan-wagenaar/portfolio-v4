@@ -1,0 +1,133 @@
+---
+import DeskScene from "./DeskScene.astro";
+import FloorBackdrop from "./FloorBackdrop.astro";
+import { siteAssetPath } from "../lib/site-base";
+
+const illustration = {
+  src: siteAssetPath("/desk.svg", import.meta.env.BASE_URL),
+  width: 720,
+  height: 520,
+};
+---
+
+<main id="desk">
+  <FloorBackdrop floor="desk" {illustration} />
+  <DeskScene />
+  <header class="topbar">
+    <a href="#coffee">Get in touch</a>
+  </header>
+  <div class="intro">
+    <h1>Jan Wagenaar</h1>
+    <p class="role">(Frontend) developer</p>
+    <p>I build web applications. I like figuring out how one team can change a feature without breaking three others.</p>
+    <a class="lift-link" href="#work">Take the lift down</a>
+  </div>
+</main>
+
+<style>
+  main {
+    min-height: 100svh;
+    color: #f6eedd;
+    font: 400 1.125rem/1.5 "Familjen Grotesk", "Avenir Next", "Segoe UI", sans-serif;
+  }
+
+  .topbar {
+    position: fixed;
+    z-index: 2;
+    top: 22px;
+    right: clamp(20px, 3.9vw, 64px);
+  }
+
+  .topbar a {
+    display: block;
+    padding: 10px 16px;
+    border-radius: 5px;
+    background: #1d1719;
+    color: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .topbar a:hover {
+    color: #f7c970;
+  }
+
+  .intro {
+    position: relative;
+    z-index: 1;
+    width: min(27.5rem, 100% - 2 * clamp(20px, 3.9vw, 64px));
+    padding-top: clamp(92px, 14.5vh, 150px);
+    margin-left: clamp(20px, 3.9vw, 64px);
+  }
+
+  .intro::before {
+    position: absolute;
+    z-index: -1;
+    inset: 20px -110px -100px -64px;
+    background: linear-gradient(90deg, rgb(8 24 30 / 72%) 60%, transparent);
+    content: "";
+    pointer-events: none;
+    mask-image: linear-gradient(transparent, black 110px calc(100% - 110px), transparent);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2.5rem, 4.5vw, 4.25rem);
+    font-weight: 600;
+    line-height: 0.98;
+    letter-spacing: -0.028em;
+  }
+
+  p {
+    margin: 0.9rem 0 0;
+    line-height: 1.5;
+  }
+
+  .role {
+    margin-top: 0.5rem;
+    color: #f7c970;
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  .lift-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    margin-top: 1.6rem;
+    padding: 0 20px;
+    border-radius: 3px;
+    background: #f7c970;
+    color: #1d1719;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .lift-link:hover {
+    background: #ffdf9c;
+  }
+
+  @media (max-aspect-ratio: 112/100), (max-width: 759px) and (min-height: 521px) {
+    .topbar {
+      top: 14px;
+    }
+
+    .intro {
+      width: calc(100% - 40px);
+      padding-top: 78px;
+      margin-left: 20px;
+    }
+
+    .intro::before {
+      inset: -20px -20px -48px;
+      background: linear-gradient(#244f44 calc(100% - 46px), transparent);
+      mask-image: none;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+    }
+  }
+</style>
