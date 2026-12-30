@@ -12,4 +12,5 @@ export const floors: FloorEntry[] = [
   { id: "work", number: 4, title: "Selected work", color: "#2d5080" },
   { id: "experience", number: 2, title: "Experience", color: "#8b3528" },
   { id: "off", number: 1, title: "Off the clock", color: "#5a3154" },
+  { id: "coffee", number: 0, title: "Coffee", color: "#22355a" },
 ];

@@ -321,7 +321,7 @@ function plant(k, x, z, s = 1, pot = "#b9553a", leaf = "#4c7a4b", seed = 3) {
     k.add(g, i % 3 ? leaf : "#6f9a57", { x, y: 0.4 * s, z, ry: a, edges: 0 });
   }
 }
-function cup(k, x, y, z, s = 1, col = bone, coffee = true, saucer = true) {
+export function cup(k, x, y, z, s = 1, col = bone, coffee = true, saucer = true) {
   if (saucer)
     k.lathe(
       [
@@ -384,7 +384,7 @@ const look = (t, T, at = 0.6) => {
   return s(c, at, at + 0.05) * (1 - s(c, at + 0.3, at + 0.35));
 };
 // An easy chair built to his measure: seat 40 cm high and 56 wide, back just under the shoulders.
-function lounge(k, x, z, ry, col, book) {
+export function lounge(k, x, z, ry, col, book) {
   k.at(x, 0, z, ry, () => {
     k.m.multiply(new THREE.Matrix4().makeScale(HUMAN, HUMAN, HUMAN));
     k.soft(0.57, 0.11, 0.55, 0.045, 0.02, 0.29, 0, col, { rz: 0.09 });

@@ -1,5 +1,6 @@
 ---
 import Desk from "../components/Desk.astro";
+import Coffee from "../components/Coffee.astro";
 import Floor from "../components/Floor.astro";
 import Experience from "../components/Experience.astro";
 import FloorNavigation from "../components/FloorNavigation.astro";
@@ -37,6 +38,7 @@ const description = "Jan Wagenaar builds web applications. Take the lift down th
         <p>Most weekends start with a cappuccino and a ride out of Haarlem. Give me a gravel track through the dunes and I’ll happily take the long way home.</p>
         <p>Lately I’ve added swimming and running to the mix. There’s a half triathlon on the calendar.</p>
       </Floor>
+      <Coffee floor={floors[floors.length - 1]} index={floors.length - 1} />
     </main>
   </body>
 </html>
