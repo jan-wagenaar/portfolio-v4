@@ -6,6 +6,9 @@ import { buildFurniture } from './furniture.js';
 
 const target = new THREE.Vector3(3.2, 0.8, -1.2);
 const canvasIds = ['furniture-runtime', 'furniture-prebuilt'];
+const maxSvgChangedChannels = 50_000;
+const maxSvgLeftMaskDifference = 500;
+const floorColorSample = { x: 700, y: 350 };
 
 function dispose(group) {
   if (!group) return;
@@ -36,6 +39,51 @@ function geometryStats(group) {
   return { meshCount, vertexCount, geometryBufferBytes: bytes };
 }
 
+function samplePixelColor(view, x, y) {
+  const gl = view.renderer.getContext();
+  const pixel = new Uint8Array(4);
+  gl.readPixels(x, view.canvas.height - y - 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  return new THREE.Color().setRGB(
+    pixel[0] / 255,
+    pixel[1] / 255,
+    pixel[2] / 255,
+    THREE.SRGBColorSpace
+  );
+}
+
+function objectMaskDifference(referenceContext, candidateContext) {
+  const width = referenceContext.canvas.width;
+  const height = referenceContext.canvas.height;
+  const reference = referenceContext.getImageData(0, 0, width, height).data;
+  const candidate = candidateContext.getImageData(0, 0, width, height).data;
+  const sample = (data, x, y) => {
+    const index = (y * width + x) * 4;
+    return [data[index], data[index + 1], data[index + 2]];
+  };
+  const floor = sample(reference, floorColorSample.x, floorColorSample.y);
+  const background = sample(reference, 700, 10);
+  const isObject = (data, index) => {
+    const floorDistance = Math.hypot(data[index] - floor[0], data[index + 1] - floor[1], data[index + 2] - floor[2]);
+    const backgroundDistance = Math.hypot(
+      data[index] - background[0],
+      data[index + 1] - background[1],
+      data[index + 2] - background[2]
+    );
+    return floorDistance > 30 && backgroundDistance > 30;
+  };
+  let changedPixels = 0;
+  let leftChangedPixels = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const index = (y * width + x) * 4;
+      if (isObject(reference, index) === isObject(candidate, index)) continue;
+      changedPixels++;
+      if (x < 270) leftChangedPixels++;
+    }
+  }
+  return { comparedPixels: width * height, changedPixels, leftChangedPixels };
+}
+
 function makeView(canvasId, angleInput) {
   const canvas = document.querySelector(`#${canvasId}`);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -56,6 +104,7 @@ function makeView(canvasId, angleInput) {
   );
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(3.5, -0.035, -1.2);
+  floor.name = 'pilot-floor';
   scene.add(floor);
 
   const camera = new THREE.OrthographicCamera(-8.5, 8.5, 4.25, -4.25, 0.1, 100);
@@ -126,13 +175,49 @@ export async function initializeFurniturePilot() {
       vectorRenderer.setQuality('high');
       vectorRenderer.setSize(720, 360);
       vectorRenderer.setClearColor('#eee9df');
-      vectorRenderer.render(runtime.scene, runtime.camera);
-      const svgResponse = await fetch('/__build-svg', {
-        method: 'POST',
-        headers: { 'Content-Type': 'image/svg+xml; charset=utf-8' },
-        body: new XMLSerializer().serializeToString(vectorRenderer.domElement)
+      const svgScene = runtime.scene.clone(true);
+      const svgFloor = svgScene.getObjectByName('pilot-floor');
+      if (!svgFloor?.isMesh) throw new Error('SVG floor calibration target is missing.');
+      const svgFloorMaterial = new THREE.MeshBasicMaterial({
+        color: samplePixelColor(runtime, floorColorSample.x, floorColorSample.y)
       });
-      if (!svgResponse.ok) throw new Error(await svgResponse.text());
+      svgFloor.material = svgFloorMaterial;
+      const floorScene = new THREE.Scene();
+      floorScene.background = svgScene.background;
+      floorScene.add(svgFloor.clone());
+      const objectsScene = svgScene.clone(true);
+      objectsScene.getObjectByName('pilot-floor').visible = false;
+      const svgMaterials = [];
+      objectsScene.traverse((object) => {
+        if (!object.isMesh || object.name === 'pilot-floor') return;
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        const flatMaterials = materials.map((material) => {
+          const flatMaterial = new THREE.MeshBasicMaterial({ color: material.color, side: material.side });
+          svgMaterials.push(flatMaterial);
+          return flatMaterial;
+        });
+        object.material = Array.isArray(object.material) ? flatMaterials : flatMaterials[0];
+      });
+      const objectRenderer = new SVGRenderer();
+      objectRenderer.setQuality('high');
+      objectRenderer.setSize(720, 360);
+      objectRenderer.setClearColor('#eee9df');
+      try {
+        vectorRenderer.render(floorScene, runtime.camera);
+        objectRenderer.render(objectsScene, runtime.camera);
+        for (const element of [...objectRenderer.domElement.childNodes]) {
+          vectorRenderer.domElement.appendChild(element.cloneNode(true));
+        }
+        const svgResponse = await fetch('/__build-svg', {
+          method: 'POST',
+          headers: { 'Content-Type': 'image/svg+xml; charset=utf-8' },
+          body: new XMLSerializer().serializeToString(vectorRenderer.domElement)
+        });
+        if (!svgResponse.ok) throw new Error(await svgResponse.text());
+      } finally {
+        svgFloorMaterial.dispose();
+        svgMaterials.forEach((material) => material.dispose());
+      }
     } finally {
       angleInput.value = previousAngle;
       angleInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -268,6 +353,17 @@ export async function initializeFurniturePilot() {
     const binary = await fetch('/assets/first-floor-furniture.glb', { cache: 'no-store' }).then((response) => response.arrayBuffer());
     runtime.render();
     prebuilt.render();
+    const svgPixelDifference = imagePixelDifference(svgContext);
+    const svgObjectMaskDifference = objectMaskDifference(imageContext, svgContext);
+    if (
+      svgPixelDifference.changedChannels > maxSvgChangedChannels ||
+      svgObjectMaskDifference.leftChangedPixels > maxSvgLeftMaskDifference
+    ) {
+      throw new Error(
+        `SVG fidelity check failed: ${svgPixelDifference.changedChannels} changed channels, ` +
+        `${svgObjectMaskDifference.leftChangedPixels} left-region object-mask pixels changed.`
+      );
+    }
     return {
       assetBytes: info.bytes,
       glbBytes: binary.byteLength,
@@ -288,8 +384,10 @@ export async function initializeFurniturePilot() {
         height: svgCanvas.height,
         fixedCameraAngleDegrees: 120,
         timingMs: { trials: 9, median: median(svgTimes), trialsMs: svgTimes },
-        pixelDifference: imagePixelDifference(svgContext),
-        limitation: 'One fixed orthographic view; camera orbit and dynamic lighting are not preserved.'
+        pixelDifference: svgPixelDifference,
+        objectMaskDifference: svgObjectMaskDifference,
+        method: 'Two SVGRenderer passes: the floor color is sampled from the fixed WebGL reference, then flat-colored furniture paths are layered above it.',
+        limitation: 'One fixed orthographic view; flat materials approximate lighting and do not preserve camera orbit, dynamic lighting, or shadows.'
       },
       timingMs: {
         trials: 9,
@@ -299,7 +397,7 @@ export async function initializeFurniturePilot() {
         prebuiltTrials: pilotTimes
       },
       pixelDifference: pixelDifference(),
-      method: 'Runtime builds the room furniture mesh group; GLB fetches/parses one binary asset; PNG and SVG fetch/decode/draw one fixed-view asset each. The SVG is generated with Three.js SVGRenderer. Three.js 0.188.0 model paths use the same lights, camera, materials, and forced GPU completion. Model paths are warmed once before nine alternating measured trials; localhost, no throttling.'
+      method: 'Runtime builds the room furniture mesh group; GLB fetches/parses one binary asset; PNG and SVG fetch/decode/draw one fixed-view asset each. The SVG uses separate floor and furniture SVGRenderer passes, a WebGL-sampled floor color, and flat furniture materials. Three.js 0.188.0 model paths use the same lights, camera, materials, and forced GPU completion. Model paths are warmed once before nine alternating measured trials; localhost, no throttling.'
     };
   }
 

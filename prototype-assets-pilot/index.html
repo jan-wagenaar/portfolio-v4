@@ -101,7 +101,7 @@
         </section>
         <section class="panel" aria-labelledby="furniture-svg-title">
           <h2 id="furniture-svg-title">Pre-rendered SVG still</h2>
-          <p>SVGRenderer vector output; appearance differs from the WebGL render.</p>
+          <p>Fixed-view vector output with a sampled floor color, flat furniture materials, and objects layered over the floor.</p>
           <canvas id="furniture-svg" width="720" height="360" aria-label="Fixed-view SVG rendering of first-floor furniture"></canvas>
         </section>
       </div>
@@ -400,7 +400,7 @@
           `Furniture pixel comparison: ${furniture.pixelDifference.changedChannels.toLocaleString()} of ${furniture.pixelDifference.comparedChannels.toLocaleString()} channels changed (max delta ${furniture.pixelDifference.maxChannelDelta})`,
           `Rendered PNG: ${furniture.renderedImage.assetBytes.toLocaleString()} bytes; ${furniture.renderedImage.width} x ${furniture.renderedImage.height}, fixed at ${furniture.renderedImage.fixedCameraAngleDegrees} degrees; median ${furniture.renderedImage.timingMs.median.toFixed(2)} ms`,
           `Rendered-image pixel comparison: ${furniture.renderedImage.pixelDifference.changedChannels.toLocaleString()} of ${furniture.renderedImage.pixelDifference.comparedChannels.toLocaleString()} channels changed (max delta ${furniture.renderedImage.pixelDifference.maxChannelDelta})`,
-          `Rendered SVG: ${furniture.renderedSvg.assetBytes.toLocaleString()} bytes; median ${furniture.renderedSvg.timingMs.median.toFixed(2)} ms; pixel delta ${furniture.renderedSvg.pixelDifference.changedChannels.toLocaleString()} channels (max ${furniture.renderedSvg.pixelDifference.maxChannelDelta})`,
+          `Rendered SVG: ${furniture.renderedSvg.assetBytes.toLocaleString()} bytes; median ${furniture.renderedSvg.timingMs.median.toFixed(2)} ms; pixel delta ${furniture.renderedSvg.pixelDifference.changedChannels.toLocaleString()} channels; left-region object mask ${furniture.renderedSvg.objectMaskDifference.leftChangedPixels} pixels`,
           'Full per-trial data saved to prototype-assets-pilot/results/benchmark.json.'
         ].join('\n');
         status.textContent = 'Comparison complete. Select any floor to verify both labels remain interactive.';

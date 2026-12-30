@@ -19,9 +19,11 @@ Four follow-up runs of nine trials each; timings below are the median of those f
 | Floor labels | Canvas2D: 1.6 ms | PNG: 45.3 ms | 92,150 bytes total | 314 of 2,057,728 channels changed; max delta 1 |
 | Furniture model | Geometry: 10.8 ms | GLB: 26.2 ms | 207,488 bytes; 56 meshes, 3,826 vertices | Pixel-identical in the tested browser |
 | Fixed-view render | Geometry: 10.8 ms | PNG: 20.0 ms | 19,623 bytes | Pixel-identical at 720 x 360 and camera angle 120 degrees |
-| Fixed-view vector render | Geometry: 10.8 ms | SVG: 46.4 ms | 293,021 bytes | About 706,500 of 1,036,800 channels changed; max delta 211-219 across runs |
+| Initial fixed-view vector render | Geometry: 10.8 ms | SVG: 46.4 ms | 293,021 bytes | About 706,500 of 1,036,800 channels changed; max delta 211-219 across runs |
 
-The SVG output visibly omitted furniture present in the PNG. The PNG and SVG are fixed-view stills and do not orbit or react to dynamic lighting. All prebuilt paths in this fixture were slower than their corresponding runtime path under the measured local conditions. [Run-by-run results](../../prototype-assets-pilot/results/benchmark-runs.json)
+The initial SVG visibly omitted furniture. Testing the floor separately showed that SVGRenderer's painter ordering let the floor cover some furniture; it also produced a floor sample of `[82, 150, 114]` instead of the WebGL reference `[83, 134, 108]`. The revised export renders the calibrated floor as a first pass, then renders flat-colored furniture paths above it. Across four corrected runs of nine trials each, the median of run medians was 30.1 ms for SVG fetch/decode/draw, versus 8.7 ms for runtime geometry; the SVG is 280,301 bytes. In the latest 720 x 360 comparison, 36,901 of 1,036,800 channels changed (max delta 165), and the foreground-object mask differed by 1,631 pixels overall and 291 pixels in the left region containing the chair. The previously omitted chair is visible. This is substantially closer but not pixel-identical: flat materials approximate lighting, and the still does not orbit or preserve dynamic lighting or shadows. The fixed-view PNG remains pixel-identical in this browser. [Corrected detailed run](../../prototype-assets-pilot/results/benchmark.json) · [Earlier runs and corrected check](../../prototype-assets-pilot/results/benchmark-runs.json)
+
+The earlier four-run SVG timing and size summary above refers to the initial single-pass output. The corrected four-run summary is recorded separately. All tested prebuilt paths, including the corrected SVG, remain slower than runtime generation under these local conditions.
 
 ## Lighting and animation
 
