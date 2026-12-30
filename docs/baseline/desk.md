@@ -59,5 +59,6 @@ recorded under the conditions above; mobile is a CSS viewport, not a mobile-devi
 benchmark. Only Chromium was exercised here; Edge, Firefox, Safari and physical mobile
 hardware remain untested.
 
-No loading or frame-rate threshold is set. Owner visual and motion review and agreement
-on measured performance budgets remain open.
+These Desk measurements did not establish thresholds. See [integrated verification](integrated-verification.md)
+for the subsequently agreed budgets, their verification status, and the remaining
+visual and motion review.
