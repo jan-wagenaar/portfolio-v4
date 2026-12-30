@@ -106,6 +106,22 @@ test("the page content fades in when the font deadline expires", async ({ page }
   await expect.poll(() => intro.evaluate((element) => getComputedStyle(element).opacity)).toBe("1");
 });
 
+test("the floor menu does not flash when the browser styles it during parsing", async ({ page }) => {
+  // A browser may style the page between parser chunks. This script waits for the stylesheet, then forces that.
+  await page.route((url) => url.pathname.endsWith("/"), async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      "</nav>",
+      '</nav><script>window.forcedMenuOpacity = getComputedStyle(document.querySelector(".shaft")).opacity</script>',
+    );
+    await route.fulfill({ response, body });
+  });
+
+  await page.goto("./", { waitUntil: "domcontentloaded" });
+
+  expect(await page.evaluate(() => window.forcedMenuOpacity)).toBe("0");
+});
+
 test("a direct floor link shows a dimmed fallback while the scene loads", async ({ page }) => {
   test.setTimeout(120_000);
   let releaseScene;

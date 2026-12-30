@@ -1,23 +1,3 @@
-<script is:inline>
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const root = document.documentElement;
-    root.classList.add("desk-scene-loading", "scene-transition-pending", "intro-pending", "intro-animating");
-    const reveal = () => {
-      if (!root.classList.contains("intro-pending")) return;
-      root.classList.remove("intro-pending");
-      setTimeout(() => root.classList.remove("intro-animating"), 300);
-    };
-    setTimeout(reveal, 700);
-    setTimeout(() => {
-      if (!root.classList.contains("desk-scene-loading")) return;
-      root.classList.remove("desk-scene-loading");
-      root.classList.add("scene-startup-timeout");
-    }, 15000);
-    document.addEventListener("DOMContentLoaded", () => {
-      document.fonts.load('600 40px "Familjen Grotesk"').then(reveal, reveal);
-    }, { once: true });
-  }
-</script>
 <canvas class="scene" aria-hidden="true"></canvas>
 
 <script>
