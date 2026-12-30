@@ -111,8 +111,11 @@ profiles still need to be identified, and unmeasured targets remain unverified.
   screen-reader review, including contrast, focus visibility, states, announcements
   and reduced motion. Existing browser tests exercise some of these but cannot
   establish WCAG 2.2 AA.
-- Confirm the root and headless full suites on the final integration revision.
-  Do not treat workflow configuration as proof of a successful CI run. The integration
+- On `df83c7d` (TypeScript scene split and load-to-3D transition), the complete
+  headed production-preview suite passed 65 of 65 at the root and on the project
+  subpath, and all 6 unit tests passed. No headless full suite was run on it, and
+  the measurements above were not repeated, so they predate these changes.
+- Do not treat workflow configuration as proof of a successful CI run. The integration
   workflow declares main pushes and pull requests, but the authorized GitHub API
   reported zero registered workflows and zero runs on 30 December 2026; actual CI
   execution is not yet verified.
