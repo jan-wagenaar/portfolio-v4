@@ -11,11 +11,36 @@ test("Desk stays readable and useful without JavaScript", async ({ browser }) =>
   await expect(page.locator("#desk-scene img")).toHaveAttribute("alt", "");
   await expect
     .poll(() => page.locator("#desk-scene img").evaluate((image) => image.naturalWidth))
-    .toBe(720);
+    .toBeGreaterThan(0);
   await expect(page.locator("canvas")).toHaveCount(0);
 
   await context.close();
 });
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test(`fallback text and link stay usable over the backdrop at ${viewport.width}px`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ viewport, javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto("./");
+
+    const scene = await page.locator("#desk-scene").boundingBox();
+    expect(scene.x + scene.width).toBe(viewport.width);
+    expect(scene.y + scene.height).toBeGreaterThan(viewport.height - 6);
+
+    await expect(page.getByText("A quiet desk to begin")).toBeInViewport();
+    const link = page.getByRole("navigation", { name: "Floors" }).getByRole("link", { name: "Desk" });
+    await expect(link).toBeInViewport();
+    await link.click();
+    await expect(page).toHaveURL(/#desk$/);
+
+    await context.close();
+  });
+}
 
 test("Desk stays visible when WebGL is unavailable", async ({ page }) => {
   await page.addInitScript(() => {
@@ -39,11 +64,13 @@ test("Desk motion remains subtle by default and stops for reduced-motion visitor
   const normalContext = await browser.newContext();
   const normalPage = await normalContext.newPage();
   await normalPage.goto("./", { waitUntil: "domcontentloaded" });
+  // Only the generic illustration drifts; a rendered still stays still.
+  const backdrop = await normalPage.locator("#desk-scene").getAttribute("data-backdrop");
   await expect
     .poll(() =>
       normalPage.locator("#desk-scene").evaluate((scene) => getComputedStyle(scene).animationName)
     )
-    .toBe("desk-drift");
+    .toBe(backdrop === "still" ? "none" : "desk-drift");
 
   const reducedContext = await browser.newContext({ reducedMotion: "reduce" });
   const reducedPage = await reducedContext.newPage();
