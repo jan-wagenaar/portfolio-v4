@@ -35,11 +35,13 @@ export interface ScenePose {
   renames?: boolean;
 }
 
+export function rideEase(t: number, start: number, end: number) {
+  const x = clamp((t - start) / (end - start), 0, 1);
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
+
 export function createRideGeometry(floorCount: number, floorHeight: number) {
-  function ease(t: number, start: number, end: number) {
-    const x = clamp((t - start) / (end - start), 0, 1);
-    return x * x * x * (x * (x * 6 - 15) + 10);
-  }
+  const ease = rideEase;
 
   function between(position: number, reducedMotion: boolean): RidePosition {
     const up = Math.min(

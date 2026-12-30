@@ -5,6 +5,8 @@ import type { createFloors } from "./floorScene";
 
 type Floors = Awaited<ReturnType<typeof createFloors>>["floors"];
 
+export const DIM = 0.12;
+
 function layerCamera(layer: number, render: () => void) {
   const prototype = THREE.OrthographicCamera.prototype;
   const update = prototype.updateMatrixWorld;
