@@ -48,6 +48,10 @@ export async function startOfficeScene(canvas) {
   });
   let contextLost = false;
   function failScene(message, error) {
+    const activeLink = $(".shaft a[aria-current]");
+    const activeFloor = root.classList.contains("live")
+      ? copies.find(({ id }) => `#${id}` === (activeLink?.hash || location.hash))?.s
+      : null;
     contextLost = true;
     delete canvas.dataset.ready;
     root.classList.remove("live", "desk-scene-loading");
@@ -56,6 +60,7 @@ export async function startOfficeScene(canvas) {
       copy.style.removeProperty("visibility");
       copy.style.removeProperty("opacity");
     }
+    activeFloor?.scrollIntoView({ behavior: "instant" });
     console.error(message, error);
     dispatchEvent(new Event("scroll"));
   }
