@@ -1,0 +1,134 @@
+---
+import { resolveStill, STILL_SIZES, type FloorId } from "../lib/floor-stills";
+
+interface Props {
+  floor: FloorId;
+  /** Shown when the floor has no rendered still. */
+  illustration: { src: string; width: number; height: number };
+}
+
+const { floor, illustration } = Astro.props;
+const still = resolveStill(
+  floor,
+  import.meta.glob<string>("../assets/stills/*.webp", {
+    eager: true,
+    query: "?url",
+    import: "default",
+  }),
+);
+const startupStill = resolveStill(
+  floor,
+  import.meta.glob<string>("../assets/startup-stills/*.webp", {
+    eager: true,
+    query: "?url",
+    import: "default",
+  }),
+);
+const image = still ? { src: still.wide, ...STILL_SIZES.wide } : illustration;
+---
+
+<picture
+  id={`${floor}-scene`}
+  class="backdrop"
+  data-backdrop={still ? "still" : "illustration"}
+  style={startupStill ? `--startup-wide: url("${startupStill.wide}"); --startup-narrow: url("${startupStill.narrow}")` : undefined}
+  aria-hidden="true"
+>
+  {
+    still && (
+      <source
+        media="(max-aspect-ratio: 1/1)"
+        srcset={still.narrow}
+        width={STILL_SIZES.narrow.width}
+        height={STILL_SIZES.narrow.height}
+      />
+    )
+  }
+  <img {...image} class="scene-image" alt="" />
+</picture>
+
+<style>
+  .backdrop {
+    --startup-image: var(--startup-wide);
+    position: absolute;
+    inset: 0;
+    transition: filter 900ms ease;
+  }
+
+  .scene-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: right bottom;
+    transition: filter 900ms ease;
+  }
+
+  :global(html.desk-scene-loading) :global(.floor:target) .backdrop::before,
+  :global(html.desk-scene-loading) :global(body:not(:has(.floor:target))) :global(#desk) .backdrop::before,
+  :global(html.scene-handoff-dimmed) :global(.floor:target) .backdrop::before,
+  :global(html.scene-handoff-dimmed) :global(body:not(:has(.floor:target))) :global(#desk) .backdrop::before,
+  :global(html.scene-startup-timeout.scene-transition-pending) :global(.floor:target) .backdrop::before,
+  :global(html.scene-startup-timeout.scene-transition-pending) :global(body:not(:has(.floor:target))) :global(#desk) .backdrop::before {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: center / cover no-repeat var(--startup-image);
+    content: "";
+    transition: opacity 900ms ease;
+  }
+
+  :global(html.scene-startup-timeout) .backdrop::before {
+    opacity: 0;
+  }
+
+  /* Keeps the text column readable over the rendered scene. */
+  [data-backdrop="still"]::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgb(var(--color-scrim-rgb) / 94%) 36%, transparent 58%);
+    content: "";
+  }
+
+  [data-backdrop="illustration"] {
+    left: 40%;
+    padding: 24px 24px 24px 0;
+    animation: drift 12s ease-in-out infinite alternate;
+  }
+
+  [data-backdrop="illustration"] .scene-image {
+    object-fit: contain;
+    object-position: center;
+  }
+
+  /* Matches the narrow still's <source> media query. */
+  @media (max-aspect-ratio: 1/1) {
+    .backdrop {
+      --startup-image: var(--startup-narrow);
+    }
+
+    .scene-image {
+      object-position: center bottom;
+    }
+
+    [data-backdrop="still"]::after {
+      background: linear-gradient(180deg, rgb(var(--color-scrim-rgb) / 94%) 40%, transparent 60%);
+    }
+
+    [data-backdrop="illustration"] {
+      top: 45%;
+      left: 0;
+      padding: 0 16px 16px;
+    }
+  }
+
+  @keyframes drift {
+    from {
+      transform: translateY(0);
+    }
+
+    to {
+      transform: translateY(-5px);
+    }
+  }
+</style>

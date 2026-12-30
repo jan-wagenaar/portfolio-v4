@@ -1,0 +1,102 @@
+---
+import FloorBackdrop from "./FloorBackdrop.astro";
+import { siteAssetPath } from "../lib/site-base";
+import type { FloorEntry } from "../lib/floors";
+
+interface Props {
+  floor: FloorEntry;
+  index: number;
+}
+
+const { floor, index } = Astro.props;
+const illustration = {
+  src: siteAssetPath("/desk.svg", import.meta.env.BASE_URL),
+  width: 720,
+  height: 520,
+};
+---
+
+<section class="floor" id={floor.id} style={`--floor-color: ${floor.color}; --floor-index: ${index}`}>
+  <FloorBackdrop floor={floor.id} {illustration} />
+  <slot name="scene" />
+  <div class="copy">
+    <h2 tabindex="-1"><slot name="heading">{floor.title}</slot></h2>
+    <slot />
+  </div>
+</section>
+
+<style>
+  .floor {
+    position: relative;
+    min-height: 100svh;
+    background: var(--floor-color);
+  }
+
+  .copy {
+    position: relative;
+    width: min(27.5rem, 100% - 2 * clamp(20px, 3.9vw, 64px));
+    padding-top: clamp(92px, 14.5vh, 150px);
+    margin-left: clamp(20px, 3.9vw, 64px);
+    color: #f6eedd;
+    font: 400 1.125rem/1.5 "Familjen Grotesk", "Avenir Next", "Segoe UI", sans-serif;
+  }
+
+  .copy::before {
+    position: absolute;
+    z-index: -1;
+    inset: 20px -110px -100px -64px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--floor-color) 72%, black) 60%, transparent);
+    content: "";
+    pointer-events: none;
+    mask-image: linear-gradient(transparent, black 110px calc(100% - 110px), transparent);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: clamp(2.5rem, 4.5vw, 4.25rem);
+    font-weight: 600;
+    line-height: 0.98;
+    letter-spacing: -0.028em;
+  }
+
+  .floor#work .copy {
+    padding-bottom: 90px;
+  }
+
+  :global(html.live) .floor#work .copy {
+    max-height: calc(100svh - clamp(92px, 14.5vh, 150px) - 20px);
+    padding-bottom: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  @media (max-aspect-ratio: 112/100), (max-width: 759px) and (min-height: 521px) {
+    .copy {
+      width: calc(100% - 40px);
+      padding-top: 78px;
+      margin-left: 20px;
+    }
+
+    .copy::before {
+      inset: -20px -20px -48px;
+      background: linear-gradient(color-mix(in srgb, var(--floor-color) 86%, black) calc(100% - 46px), transparent);
+      mask-image: none;
+    }
+
+    :global(html.desk-scene-loading) .copy::before,
+    :global(html.live) .copy::before {
+      background: linear-gradient(
+        color-mix(in srgb, var(--wall, color-mix(in srgb, var(--floor-color) 25%, black)) 86%, black) calc(100% - 46px),
+        transparent
+      );
+    }
+
+    h2 {
+      font-size: 2.5rem;
+    }
+
+    :global(html.live) .floor#work .copy {
+      max-height: calc(100svh - 150px);
+    }
+  }
+</style>

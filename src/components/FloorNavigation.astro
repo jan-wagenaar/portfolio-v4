@@ -1,0 +1,184 @@
+---
+import { floors } from "../lib/floors";
+import LiftShaft from "./LiftShaft.astro";
+---
+
+<nav class="shaft" aria-label="Floors" style={`--floor-count: ${floors.length}`}>
+  <LiftShaft />
+  <ol>
+    {floors.map(({ id, number, title }) => (
+      <li><a href={`#${id}`} aria-label={`${number} ${title}`}><b>{number}</b><span class="title">{title}</span></a></li>
+    ))}
+  </ol>
+</nav>
+
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>(".shaft a")];
+  const car = document.querySelector<HTMLElement>(".shaft .car");
+  const floors = links.flatMap((link) => {
+    const floor = document.getElementById(link.hash.slice(1));
+    return floor ? [{ floor, link }] : [];
+  });
+
+  function updateCurrentFloor() {
+    if (document.documentElement.classList.contains("live")) return;
+    const current = floors.reduce((nearest, item) =>
+      Math.abs(item.floor.getBoundingClientRect().top) < Math.abs(nearest.floor.getBoundingClientRect().top)
+        ? item
+        : nearest,
+    );
+    for (const { link } of floors) {
+      if (link === current.link) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+    car?.style.setProperty("--at", String(floors.indexOf(current) / (floors.length - 1)));
+  }
+
+  document.addEventListener("click", (event) => {
+    if (document.documentElement.classList.contains("live")) return;
+    if (!(event.target instanceof Element) || event.defaultPrevented ||
+      event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+    const floor = floors.find(({ floor }) => link?.hash === `#${floor.id}`)?.floor;
+    if (!floor || !link || link.target || link.hasAttribute("download")) return;
+    event.preventDefault();
+    if (location.hash !== link.hash) history.pushState(null, "", link.hash);
+    floor.scrollIntoView();
+    floor.querySelector<HTMLElement>("h1, h2")?.focus({ preventScroll: true });
+  });
+  addEventListener("scroll", updateCurrentFloor, { passive: true });
+  updateCurrentFloor();
+</script>
+
+<style>
+  .shaft {
+    --shaft-pad: 6px;
+    --row-height: 46px;
+    --type: 1rem;
+    --ink: #1d1719;
+    --bone: #f6eedd;
+    --butter: #f7c970;
+    position: fixed;
+    z-index: 4;
+    top: 50%;
+    right: clamp(20px, 3.9vw, 64px);
+    padding: var(--shaft-pad) 0;
+    border-radius: 5px;
+    background: var(--ink);
+    transform: translateY(-50%);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ol {
+    display: grid;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  a {
+    position: relative;
+    display: grid;
+    width: 56px;
+    height: var(--row-height);
+    padding-left: 14px;
+    place-items: center start;
+    color: var(--bone);
+    font: 400 var(--type)/1 "Familjen Grotesk", "Avenir Next", "Segoe UI", sans-serif;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a:focus-visible {
+    border-radius: 2px;
+    outline: 2px solid var(--butter);
+    outline-offset: -4px;
+  }
+
+  b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* `next` is set by the office scene on the floor a ride is heading to. */
+  a[aria-current] b,
+  a:global(.next) b {
+    color: var(--butter);
+  }
+
+  .title {
+    position: absolute;
+    right: calc(100% + 8px);
+    padding: 9px 12px;
+    border-radius: 4px;
+    background: var(--ink);
+    font-size: calc(var(--type) * 0.9375);
+    opacity: 0;
+    transform: translateX(6px);
+    transition: opacity 0.2s, transform 0.2s;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  a:focus-visible .title {
+    opacity: 1;
+    transform: none;
+  }
+
+  @media (hover: hover) {
+    a:hover b {
+      color: var(--butter);
+    }
+
+    a:hover .title {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (max-aspect-ratio: 112/100), (max-width: 759px) and (min-height: 521px) {
+    .shaft {
+      --shaft-side: 20px;
+      inset: auto 0 0;
+      padding: 0 var(--shaft-side) max(6px, env(safe-area-inset-bottom));
+      border-radius: 0;
+      transform: none;
+    }
+
+    ol {
+      grid-template-columns: repeat(var(--floor-count), 1fr);
+    }
+
+    a {
+      width: auto;
+      height: 54px;
+      padding: 14px 0 0;
+      place-items: center;
+      font-size: calc(var(--type) * 1.0625);
+    }
+
+    .title {
+      display: none;
+    }
+  }
+
+  /* Phones on their side. */
+  @media (max-height: 520px) and (min-aspect-ratio: 112/100) {
+    .shaft {
+      --shaft-pad: 2px;
+      --row-height: 42px;
+    }
+  }
+
+  @media (min-width: 1700px) and (min-height: 940px) {
+    .shaft {
+      --type: 18px;
+    }
+  }
+
+  @media (min-width: 2300px) and (min-height: 1200px) {
+    .shaft {
+      --type: 23px;
+    }
+  }
+</style>

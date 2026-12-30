@@ -33,4 +33,4 @@ An animated image or frame sequence could replay a predetermined camera and ligh
 
 ## Reproduction
 
-Run `npm run prototype:assets`, open `http://127.0.0.1:4173`, then click **Build pilot assets** and **Run comparison**. Generated images and models are ignored by Git; the measured trial data is saved in `prototype-assets-pilot/results/`.
+Run `pnpm run prototype:assets`, open `http://127.0.0.1:4173`, then click **Build pilot assets** and **Run comparison**. Generated images and models are ignored by Git; the measured trial data is saved in `prototype-assets-pilot/results/`.

@@ -1,0 +1,62 @@
+---
+// The line behind the floor buttons and the car riding it. The parent nav provides
+// the sizing properties, and `--at` on the car sets its position from 0 (top floor) to 1.
+---
+
+<span class="rail" aria-hidden="true"><i class="car"></i></span>
+
+<style>
+  .rail {
+    position: absolute;
+    top: calc(var(--shaft-pad) + var(--row-height) / 2);
+    right: 17px;
+    bottom: calc(var(--shaft-pad) + var(--row-height) / 2);
+    width: 1px;
+    background: rgb(246 238 221 / 40%);
+    pointer-events: none;
+  }
+
+  .car {
+    position: absolute;
+    inset: 0;
+    transform: translateY(calc(var(--at, 0) * 100%));
+  }
+
+  .car::before {
+    position: absolute;
+    top: -8px;
+    left: -4px;
+    width: 9px;
+    height: 16px;
+    border-radius: 2px;
+    background: #f7c970;
+    content: "";
+  }
+
+  @media (max-aspect-ratio: 112/100), (max-width: 759px) and (min-height: 521px) {
+    /* The line runs between the centres of the first and last floor columns. */
+    .rail {
+      inset: 9px calc(var(--shaft-side) + (100% - 2 * var(--shaft-side)) / (2 * var(--floor-count))) auto;
+      width: auto;
+      height: 1px;
+    }
+
+    .car {
+      transform: translateX(calc(var(--at, 0) * 100%));
+    }
+
+    .car::before {
+      top: -4px;
+      left: -8px;
+      width: 16px;
+      height: 9px;
+    }
+  }
+
+  /* Without scripts nothing moves the car, so it would point at the wrong floor. */
+  @media (scripting: none) {
+    .car {
+      display: none;
+    }
+  }
+</style>

@@ -1,0 +1,49 @@
+<canvas class="scene" aria-hidden="true"></canvas>
+
+<script>
+  const canvas = document.querySelector<HTMLCanvasElement>("canvas.scene");
+  if (canvas) {
+    const root = document.documentElement;
+    const showScene = () => {
+      if (!root.classList.contains("scene-transition-pending")) return;
+      if (!root.classList.contains("scene-startup-timeout")) {
+        root.classList.add("scene-handoff-dimmed");
+      }
+      setTimeout(() => root.classList.remove("scene-transition-pending", "scene-handoff-dimmed", "scene-startup-timeout"), 600);
+    };
+    canvas.addEventListener("webglcontextlost", () => {
+      root.classList.remove("scene-transition-pending", "scene-handoff-dimmed", "scene-startup-timeout");
+    });
+    import("../scene/officeScene.js").then(({ startOfficeScene }) => startOfficeScene(canvas, showScene)).catch((error: unknown) => {
+      document.documentElement.classList.remove("desk-scene-loading");
+      document.documentElement.classList.remove("live");
+      document.documentElement.classList.remove("scene-transition-pending", "scene-handoff-dimmed", "scene-startup-timeout");
+      for (const copy of document.querySelectorAll<HTMLElement>(".floor .copy")) {
+        copy.style.removeProperty("transform");
+        copy.style.removeProperty("visibility");
+        copy.style.removeProperty("opacity");
+      }
+      console.error("Could not initialize the office scene", error);
+    });
+  }
+</script>
+
+<style>
+  .scene {
+    position: fixed;
+    z-index: 1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 250ms linear;
+  }
+
+  .scene[data-ready] {
+    visibility: visible;
+    opacity: 1;
+  }
+
+</style>

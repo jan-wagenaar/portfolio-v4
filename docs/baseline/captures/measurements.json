@@ -1,0 +1,37 @@
+{
+  "capturedAt": "2026-12-30T11:40:14.769Z",
+  "page": "http://127.0.0.1:4321",
+  "reference": "Local Desk rebuild; not a capture of the private prototype.",
+  "browser": "Chromium 161.0.8219.4",
+  "conditions": "Windows, localhost, unthrottled, desktop and mobile CSS viewports, DPR 1, normal motion, external requests blocked, headless software WebGL. FPS sampled for two seconds after scene readiness.",
+  "measurements": [
+    {
+      "viewport": "1365x768",
+      "deviceScaleFactor": 1,
+      "reducedMotion": "no-preference",
+      "sceneReadyMs": 2364.5,
+      "responseStartMs": 25,
+      "domContentLoadedMs": 513,
+      "loadEventMs": 513,
+      "measurableTransferBytes": 206579,
+      "resourceCount": 3,
+      "imageReady": true,
+      "animationFramesPerSecond": 4.762358319839986,
+      "frameIntervalP95Ms": 233.29999999999927
+    },
+    {
+      "viewport": "390x844",
+      "deviceScaleFactor": 1,
+      "reducedMotion": "no-preference",
+      "sceneReadyMs": 1575.3999999910593,
+      "responseStartMs": 16,
+      "domContentLoadedMs": 376,
+      "loadEventMs": 376,
+      "measurableTransferBytes": 216819,
+      "resourceCount": 3,
+      "imageReady": true,
+      "animationFramesPerSecond": 8.709958385754378,
+      "frameIntervalP95Ms": 133.20000000000073
+    }
+  ]
+}

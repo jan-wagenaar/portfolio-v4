@@ -1,0 +1,104 @@
+:root {
+  --color-backdrop: #24483e;
+  --color-backdrop-rgb: 36 72 62;
+  --color-scrim-rgb: 20 42 36;
+  --color-text: #f4f1e7;
+  --color-text-muted: #cfe0d4;
+  --color-focus: #f3c976;
+
+  color: var(--color-text);
+  background: var(--color-backdrop);
+  font-family: "DM Sans", "Segoe UI", sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.intro-animating .topbar,
+.intro-animating .shaft,
+.intro-animating .floor .copy {
+  transition: opacity 300ms ease;
+}
+
+.intro-pending .topbar,
+.intro-pending .shaft,
+.intro-pending .floor .copy {
+  opacity: 0 !important;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html.live {
+  scroll-behavior: auto;
+}
+
+.live main {
+  position: relative;
+  height: calc((var(--floor-count) - 1) * var(--leg) + var(--vh));
+}
+
+.live .floor {
+  position: absolute;
+  width: 100%;
+  min-height: 0;
+  height: 0;
+  top: calc(var(--floor-index, 0) * var(--leg));
+}
+
+.live .floor .copy {
+  position: fixed;
+  z-index: 2;
+  top: clamp(92px, 14.5vh, 150px);
+  left: clamp(20px, 3.9vw, 64px);
+  padding-top: 0;
+  margin-left: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+
+.live .floor .backdrop {
+  visibility: hidden;
+}
+
+.desk-scene-loading .backdrop img,
+.scene-handoff-dimmed .backdrop img {
+  filter: brightness(0.22);
+  transition: none;
+}
+
+html.live.scene-transition-pending .floor:target .backdrop,
+html.live.scene-transition-pending body:not(:has(.floor:target)) #desk .backdrop {
+  position: fixed;
+  visibility: visible;
+}
+
+@media (max-aspect-ratio: 112/100), (max-width: 759px) and (min-height: 521px) {
+  .live .floor .copy {
+    top: 78px;
+    left: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

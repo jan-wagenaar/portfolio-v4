@@ -1,0 +1,50 @@
+{
+  "capturedAt": "2026-12-30T10:24:29.081Z",
+  "revision": "3d409d9627cd98843f941be6e2d78e7cb3501218",
+  "browser": "Chromium 161.0.8219.4",
+  "conditions": "Windows, localhost, unthrottled, desktop and mobile CSS viewports, DPR 1, normal motion, external requests blocked, headless software rendering, video recording disabled.",
+  "results": [
+    {
+      "viewport": {
+        "name": "desktop",
+        "width": 1365,
+        "height": 768
+      },
+      "metrics": {
+        "responseStartMs": 22.400000005960464,
+        "domContentLoadedMs": 294.79999999701977,
+        "loadEventMs": 301.59999999403954,
+        "largestContentfulPaintMs": null,
+        "documentBytes": 895102,
+        "resourceCount": 0,
+        "fps": 2.608695652173913,
+        "frameIntervalP95Ms": 383.40000000000146,
+        "canvasCount": 1,
+        "visibleCanvasCount": 1
+      },
+      "errors": 0,
+      "video": null
+    },
+    {
+      "viewport": {
+        "name": "mobile",
+        "width": 390,
+        "height": 844
+      },
+      "metrics": {
+        "responseStartMs": 15.199999988079071,
+        "domContentLoadedMs": 370.79999999701977,
+        "loadEventMs": 379.3999999910593,
+        "largestContentfulPaintMs": null,
+        "documentBytes": 895102,
+        "resourceCount": 0,
+        "fps": 4.426302070525748,
+        "frameIntervalP95Ms": 233.39999999999964,
+        "canvasCount": 1,
+        "visibleCanvasCount": 1
+      },
+      "errors": 0,
+      "video": null
+    }
+  ]
+}
