@@ -266,7 +266,7 @@ export function clock(k, mats, z = -3.35, y = 3.5) {
 }
 
 /* ---------- shared furniture ---------- */
-function plant(k, x, z, s = 1, pot = "#b9553a", leaf = "#4c7a4b", seed = 3) {
+export function plant(k, x, z, s = 1, pot = "#b9553a", leaf = "#4c7a4b", seed = 3) {
   const r = rng(seed);
   k.lathe(
     [
@@ -420,7 +420,7 @@ function lounge(k, x, z, ry, col, book) {
       k.box(0.21, 0.025, 0.15, 0.06, 0.405, 0.05, book, { ry: 0.4, rz: 0.09 });
   });
 }
-const janAt = (mats, x, z, ry, pose) => {
+export const janAt = (mats, x, z, ry, pose) => {
   const j = new Jan(mats, pose);
   j.g.scale.setScalar(HUMAN);
   j.g.position.set(x, 0, z);

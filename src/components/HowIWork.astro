@@ -1,0 +1,68 @@
+---
+const steps = [
+  ["Find the problem", "A request is often somebody’s first solution. I ask what happens if we don’t build it."],
+  ["Try odd ideas", "I sketch or prototype a few, the odd ones included, and let people try them."],
+  ["Bring people along", "Product, operations, other teams. I’d rather hear an objection in week one than in the review."],
+  ["Get the concept right", "When the names and the boundaries are right, most of the code follows."],
+  ["Build it to grow", "Clear ownership of data and typed agreements, so another team can add to it without asking me."],
+  ["Break it first", "I rehearse slow and failing APIs with Playwright and Mock Service Worker before anyone runs into them."],
+];
+---
+
+<p class="stack">React, TypeScript, Next.js, Playwright, SQL, OutSystems</p>
+<p>First I want to know what the problem is and who has it. Then I look for an answer that makes sense on paper and still works when it has to grow.</p>
+<div class="tools" role="group" aria-label="How I work, step by step" hidden>
+  {steps.map(([title, note]) => <button type="button" aria-pressed="false" data-note={note}>{title}</button>)}
+</div>
+<p id="tool-note" class="note" aria-live="polite" hidden>Pick one to follow the line.</p>
+<dl class="fallback">{steps.map(([title, note]) => <><dt>{title}</dt><dd>{note}</dd></>)}</dl>
+
+<script>
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>(".tools button")];
+  const note = document.querySelector<HTMLElement>("#tool-note");
+  const tools = document.querySelector<HTMLElement>(".tools");
+  const fallback = document.querySelector<HTMLElement>(".fallback");
+  buttons.forEach((button, index) => {
+    const select = () => {
+      if (!note || !button.dataset.note) return;
+      note.textContent = button.dataset.note;
+      buttons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+      document.dispatchEvent(new CustomEvent("how-selection", { detail: index }));
+    };
+    button.addEventListener("pointerenter", (event) => {
+      if (event.pointerType === "mouse") select();
+    });
+    button.addEventListener("focus", select);
+    button.addEventListener("click", select);
+  });
+  if (tools && note && fallback && buttons.length) {
+    tools.hidden = false;
+    note.hidden = false;
+    fallback.hidden = true;
+  }
+</script>
+
+<style>
+  p { margin: 0.9rem 0 0; }
+  .stack { margin-top: 0.5rem; color: #f7c970; font-weight: 500; line-height: 1.35; }
+  .tools:not([hidden]) { display: flex; flex-wrap: wrap; gap: 4px 20px; max-width: 25rem; margin-top: 1.4rem; }
+  button {
+    min-height: 42px;
+    padding: 0;
+    border: 0;
+    background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat;
+    color: inherit;
+    font: 600 1.3125rem/1.2 "Familjen Grotesk", sans-serif;
+    cursor: pointer;
+    --line: color-mix(in srgb, #efe6d2 50%, transparent);
+  }
+  button[aria-pressed="true"] { color: #f7c970; --line: #f7c970; background-size: 100% 3px; }
+  .note { min-height: 4.5em; max-width: 21rem; margin-top: 1.3rem; }
+  dt { margin-top: 0.8rem; font-weight: 600; }
+  dd { margin: 0; }
+  @media (max-aspect-ratio: 112/100), (max-width: 759px) and (min-height: 521px) {
+    .tools { gap: 0 16px; margin-top: 0.8rem; }
+    button { min-height: 44px; font-size: 1.125rem; }
+    .note { min-height: 0; margin-top: 0.5rem; }
+  }
+</style>

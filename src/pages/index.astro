@@ -2,6 +2,7 @@
 import Desk from "../components/Desk.astro";
 import Floor from "../components/Floor.astro";
 import FloorNavigation from "../components/FloorNavigation.astro";
+import HowIWork from "../components/HowIWork.astro";
 import { floors } from "../lib/floors";
 import "../styles/global.css";
 
@@ -31,6 +32,9 @@ const description = "Jan Wagenaar builds web applications. Take the lift down th
     <main style={`--floor-count: ${floors.length}`}>
       <Desk />
       <Floor floor={floors[1]} index={1} />
+      <Floor floor={floors[2]} index={2}>
+        <HowIWork />
+      </Floor>
     </main>
   </body>
 </html>
