@@ -66,6 +66,8 @@ return animation callbacks. The room callback receives `(time, state, delta)`;
 the tile callback receives `(time, live, delta, pose)`, where `pose` contains `free`,
 `away`, and `rest` values. The renderer checks that scene and content IDs match. Keep
 essential content independent of the scene so the still and no-JavaScript paths work.
+Scene setup lives in `officeScene.ts`; `sceneNavigation.ts` controls scroll and rides,
+and `sceneRenderer.ts` draws the current scene.
 
 See [integrated verification](docs/baseline/integrated-verification.md), [Desk baseline
 evidence](docs/baseline/desk.md), and the [static asset pilot findings](docs/research/prebuilt-assets-pilot.md)

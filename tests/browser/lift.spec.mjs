@@ -87,6 +87,38 @@ test("enabling reduced motion during a ride immediately reaches its destination"
   await expect(page.getByRole("link", { name: "4 Selected work" })).toHaveAttribute("aria-current", "location");
 });
 
+test("reduced motion keeps the ride destination when its change event is delayed", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    window.__motionChangeDelivered = false;
+    const match = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      const media = match(query);
+      if (query === "(prefers-reduced-motion: reduce)") {
+        const listen = media.addEventListener.bind(media);
+        media.addEventListener = (type, callback, options) => {
+          if (type !== "change" || !callback) return listen(type, callback, options);
+          return listen(type, (event) => {
+            setTimeout(() => {
+              if (typeof callback === "function") callback.call(media, event);
+              else callback.handleEvent(event);
+              window.__motionChangeDelivered = true;
+            }, 2000);
+          }, options);
+        };
+      }
+      return media;
+    };
+  });
+  await page.goto("./");
+  await expect(page.locator("canvas[data-ready]")).toBeVisible({ timeout: 90_000 });
+  await page.getByRole("link", { name: "4 Selected work" }).click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => page.evaluate(() => window.__motionChangeDelivered)).toBe(true);
+  await expect(page.getByRole("heading", { name: "Selected work" })).toBeInViewport({ timeout: 30_000 });
+  await expect(page.getByRole("link", { name: "4 Selected work" })).toHaveAttribute("aria-current", "location");
+});
+
 test("the Selected work still replaces a lost live scene", async ({ page }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "reduce" });

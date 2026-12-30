@@ -2,23 +2,19 @@ import * as THREE from "three";
 import {
   shared,
   lanternMaterial,
-  hiddenMaterial,
   grainMask,
-  grainSide,
   warmUp,
 } from "./materials.js";
-import { V } from "./geometry.js";
-import { H, LX, LZ, TZ } from "./desk.js";
+import { H } from "./desk.js";
 import { loadFloorScenes } from "./floors";
 import { officeLayout } from "./officeLayout";
-import { createRideGeometry } from "./rideGeometry";
-import type { RideLeg, RidePosition, ScenePose } from "./rideGeometry";
 import { createClockTicker } from "./clockTicker";
 import { createFloors } from "./floorScene";
 import { createLift } from "./liftScene";
-import { createSceneLighting } from "./sceneLighting";
+import { createSceneLighting, DIM } from "./sceneLighting";
 import { startSceneLoop } from "./sceneLoop";
-import { createViewMotion } from "./viewMotion";
+import { createSceneNavigation } from "./sceneNavigation";
+import { createSceneRenderer } from "./sceneRenderer";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document): T => {
     const element = r.querySelector<T>(s);
@@ -27,34 +23,11 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = docum
   },
   $$ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document): T[] => [...r.querySelectorAll<T>(s)];
 
-interface Ride {
-  legs: RideLeg[];
-  k: number;
-  s: number;
-  wait: number;
-  from: number;
-  at: number;
-  to: number;
-  rate: number;
-  now: RidePosition;
-  back: number;
-  mixing?: boolean;
-  next?: [number, boolean];
-}
-
-interface Glide {
-  from: number;
-  to: number;
-  off: number;
-  t0: number;
-  T: number;
-}
-const { clamp, lerp, smoothstep } = THREE.MathUtils;
+const { lerp, smoothstep } = THREE.MathUtils;
 export async function startOfficeScene(canvas: HTMLCanvasElement) {
   const root = document.documentElement;
   const still = matchMedia("(prefers-reduced-motion: reduce)");
-  const params = new URLSearchParams(location.search),
-    DIM = 0.12;
+  const params = new URLSearchParams(location.search);
   const state = {
     sel: -1,
     open: -1,
@@ -66,12 +39,7 @@ export async function startOfficeScene(canvas: HTMLCanvasElement) {
   });
   const FLOORS = await loadFloorScenes(),
     N = FLOORS.length;
-  const geometry = createRideGeometry(N, H);
-  const { ease, pose, route, duration: time } = geometry;
-  const between = (position: number) => geometry.between(position, still.matches);
-  const byScroll = (position: number) => geometry.at(position, still.matches);
   const copies = $$(".floor").map((s) => ({ s, el: $(".copy", s), id: s.id, top: 0 }));
-  const howIndex = copies.findIndex((copy) => copy.id === "how");
   if (N < 2 || copies.length !== N || FLOORS.some((floor, i) => floor.key !== copies[i].id || !copies[i].el)) {
     throw new Error("Floor content and scene registrations must match in order.");
   }
@@ -114,47 +82,12 @@ export async function startOfficeScene(canvas: HTMLCanvasElement) {
   const scene = new THREE.Scene(),
     cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 220);
   cam.layers.enable(1);
-  const R = V(1, 0, -1).normalize(),
-    U = V(-1, 2, -1).normalize(),
-    DIR = V(1, 1, 1).normalize();
   /* ---------- floors ---------- */
   const { floors, hands } = await createFloors(FLOORS, scene);
 
-  // The next floor is announced on the cut edge of the slab above it.
-  const labels = FLOORS.map((f) => {
-    const c = document.createElement("canvas"),
-      x = c.getContext("2d"),
-      font = '600 96px "Familjen Grotesk"',
-      label = `${f.n}   ${f.name}`;
-    if (!x) throw new Error("Unable to create floor label canvas.");
-    x.font = font;
-    c.width = Math.ceil(x.measureText(label).width) + 20;
-    c.height = 128;
-    x.font = font;
-    x.fillStyle = "#efe6d2";
-    x.textBaseline = "middle";
-    x.fillText(label, 6, 68);
-    const map = new THREE.CanvasTexture(c);
-    map.anisotropy = 8;
-    return { map, w: (0.5 * c.width) / c.height };
-  });
-  function say(f: (typeof floors)[number], i: number, opacity: number) {
-    f.sign.visible = i < N && opacity > 0.01;
-    if (!f.sign.visible) return;
-    if (f.says !== i || f.saysNarrow !== narrow) {
-      f.says = i;
-      f.saysNarrow = narrow;
-      const l = labels[i];
-      f.sign.material.map = l.map;
-      f.sign.material.needsUpdate = true;
-      f.sign.scale.z = l.w;
-      f.sign.position.z = narrow ? 4.4 : 2.25 - l.w / 2;
-    }
-    f.sign.material.opacity = opacity;
-  }
-
   /* ---------- lift ---------- */
-  const { group: lift, uniforms: liftU, tiles, lantern } = await createLift(FLOORS, scene, paper);
+  const liftScene = await createLift(FLOORS, scene, paper);
+  const { group: lift, tiles } = liftScene;
 
   /* ---------- baked light ---------- */
   const lighting = await createSceneLighting(renderer, scene, lift, floors);
@@ -168,12 +101,9 @@ export async function startOfficeScene(canvas: HTMLCanvasElement) {
     cR = 0,
     cU = 0,
     lampH = 4.5,
-    leg = 1000,
     narrow = false,
     dpr = 1;
 
-  const projectSpots = [[-1, -3.1], [4.7, 1.4], [4, -2.7]];
-  const updateViewMotion = createViewMotion();
   let workHeight = copies[1].el.offsetHeight,
     barHeight = 0;
   const projectSize = new ResizeObserver(() => {
@@ -187,7 +117,7 @@ export async function startOfficeScene(canvas: HTMLCanvasElement) {
     if (w === W && Math.abs(h - HT) < 90 && narrow) return;
     W = w;
     HT = h;
-    let view;
+    let view, leg;
     ({ narrow, view, px, cR, cU, leg } = officeLayout());
     const wide = w / px;
     dpr = Math.min(devicePixelRatio || 1, narrow ? 2 : 1.75);
@@ -209,425 +139,28 @@ export async function startOfficeScene(canvas: HTMLCanvasElement) {
     copies.forEach((c) => {
       c.top = parseFloat(getComputedStyle(c.el).top) || 0;
     });
-    dirty = true;
+    navigation.setLeg(leg);
   }
 
-  /* ---------- scroll ---------- */
-  // The page only listens: while someone scrolls, nothing here moves the scrollbar. `home` is the floor the lift stands on or
-  // heads for, `zero` the scroll position that belongs to it, and `cur` what you see: home plus how far you scrolled since.
-  // A ride plays on its own clock between any two floors; once the visitor lets go, the scrollbar glides after it.
-  // `calm`: arrived without a ride, so nothing on the tile is still on its way.
-  let calm = true,
-    dirty = true,
-    cur = 0,
-    goal = 0,
-    last = 0,
-    moving = 0,
-    active = -1,
-    ride: Ride | null = null,
-    glide: Glide | null = null,
-    riding = false;
-  let home = 0,
-    zero = 0,
-    seen = 0,
-    way = 0,
-    wheelAt = 0,
-    quiet = 0,
-    checked = 0,
-    against = 0,
-    touching = false,
-    dragging = false,
-    ended = true,
-    chosen = false;
-  const timeline = CSS.supports("animation-timeline: scroll()"),
-    hasEnd = "onscrollend" in window;
-  const read = () => clamp(scrollY / leg, 0, N - 1),
-    jumpTo = (top: number) => {
-      scrollTo({ top, behavior: "instant" });
-      seen = read();
-    };
-  const setHash = (i: number) => history.replaceState(null, "", `#${copies[i].id}`);
-  // `chosen`: this floor was picked by click or key. Only a new scroll gesture may change that, not the tail of the previous one.
-  const pick = (b: number) => {
-    go(b);
-    chosen = true;
-  };
-
-  const MIX = 0.32;
-  // `back` is the floor to return to when the visitor changes their mind halfway.
-  function go(b: number, smooth = true, back = -1) {
-    const wait = ride ? ride.wait : 0.45 * (tiles[home].out || 0);
-    setHash(b);
-    glide = null;
-    home = b;
-    against = way = 0;
-    chosen = false;
-    if (still.matches || !smooth) {
-      ride = null;
-      cur = goal = zero = b;
-      jumpTo(b * leg);
-      calm = dirty = true;
-      return;
-    }
-    // One floor is still dissolving into another: let that finish first.
-    if (ride?.mixing) {
-      ride.next = [b, !!back];
-      return;
-    }
-    const from = ride ? ride.at : cur,
-      v = ride ? ride.now : between(cur);
-    // `wait`: what lies outside the lantern comes in before it shuts.
-    ride = {
-      legs: route(b, v),
-      k: 0,
-      s: 0,
-      wait,
-      from,
-      at: from,
-      to: b,
-      rate: ride ? ride.rate : 1,
-      now: v,
-      back,
-    };
-    cur = goal = b;
-  }
-  function advance(dt: number) {
-    if (!ride) throw new Error("Cannot advance without an active ride.");
-    const step = dt * ride.rate,
-      held = Math.min(step, ride.wait);
-    ride.wait -= held;
-    ride.s += step - held;
-    const L = ride.legs[ride.k],
-      T = time(L),
-      u = T ? Math.min(1, ride.s / T) : 1,
-      t = lerp(L.a, L.b, 0.55 * u + 0.45 * u * u * (3 - 2 * u));
-    let { up, lo, old = -1, oldUp } = L,
-      mix = Math.min(1, ride.s / MIX);
-    // Going up, the floor we left makes room for the one that really is below.
-    const rest = u >= 1 ? ride.s - T : 0,
-      tail = L.b === 0 && lo !== up + 1;
-    if (tail && rest > 0) {
-      old = lo;
-      lo = up + 1;
-      oldUp = false;
-      mix = Math.min(1, rest / MIX);
-    }
-    const s = pose(up, lo, (L.b ? 1 - L.lo : -L.up) * H, t);
-    if (old >= 0 && mix < 1)
-      Object.assign(s, { old, oldUp, mix: smoothstep(mix, 0, 1) });
-    ride.mixing = old >= 0 && mix < 1;
-    s.away = ride.to !== s.tile;
-    s.says = L.b ? lo : up + 1;
-    s.renames = !!L.b && s.mix < 1;
-    const c = (x: number) => ease(x, 0.13, 0.86),
-      all =
-        ride.legs.length > 1 && ride.k === 0
-          ? 0
-          : (c(t) - c(L.a)) / (c(L.b) - c(L.a) || 1);
-    ride.at = s.at = lerp(ride.from, ride.to, clamp(all, 0, 1));
-    ride.now = { up, lo, t };
-    if (ride.next && !ride.mixing) go(...ride.next);
-    else if (u >= 1 && (!tail || mix >= 1)) {
-      if (++ride.k < ride.legs.length) ride.s = 0;
-      else {
-        ride = null;
-        zero = read();
-        dirty = true;
-      }
-    }
-    return s;
-  }
-
-  // A quarter of the way to the next floor the lift takes over and finishes the ride. Before that it sinks back, so it never hangs
-  // between floors. Whoever scrolls on during a ride simply goes further: the lift heads for the floor the scrollbar is at.
-  const COMMIT = 0.25,
-    GAP = 180;
-  function settle(now: number) {
-    const y = read(),
-      moved = y - seen;
-    seen = y;
-    // Rest is counted in frames: after a stutter the wheel may still be turning without this page knowing yet.
-    quiet += Math.min(34, now - checked);
-    checked = now;
-    if (moved && !glide) {
-      way = Math.sign(moved);
-      quiet = 0;
-    }
-    if (still.matches) {
-      zero = home = Math.round(y);
-      return;
-    }
-    if (ride) zero = y;
-    if (chosen && (touching || dragging)) chosen = false;
-    if (glide || touching || dragging) return;
-    const off = y - zero,
-      past = y - home,
-      edge = y <= 0 ? 0 : y >= N - 1 ? N - 1 : -1;
-    if (ride) {
-      if (
-        !chosen &&
-        !ride.next &&
-        Math.sign(past) === way &&
-        Math.abs(past) >= 0.5
-      )
-        return go(
-          clamp(Math.round(y), 0, N - 1),
-          true,
-          clamp(Math.round(y) - way, 0, N - 1),
-        );
-    } else if (!chosen && Math.abs(off) >= COMMIT)
-      return go(
-        clamp(
-          home + Math.sign(off) * Math.max(1, Math.round(Math.abs(off))),
-          0,
-          N - 1,
-        ),
-        true,
-        home,
-      );
-    else if (!chosen && edge >= 0 && edge !== home && moved)
-      return go(edge, true, home);
-    // Hands off: bring the scrollbar to where the lift is or is going.
-    if (Math.abs(past) * leg < 0.6) {
-      if (!ride) {
-        zero = home;
-        if (ended) chosen = false;
-      }
-      return;
-    }
-    const sinks = Math.abs(off) * leg > 0.6;
-    if (quiet > (ended ? (sinks ? 700 : 150) : 1500))
-      glide = {
-        from: scrollY,
-        to: home * leg,
-        off: ride ? 0 : off,
-        t0: now,
-        T: ride
-          ? clamp(
-              ((ride.legs
-                .slice(ride.k)
-                .reduce((a, L) => a + time(L), ride.wait) -
-                ride.s) *
-                1000) /
-                ride.rate,
-              600,
-              4000,
-            )
-          : Math.min(2200, 700 + 1200 * Math.abs(past)),
-      };
-  }
-  function follow(now: number) {
-    if (!glide) throw new Error("Cannot follow without an active glide.");
-    const u = clamp((now - glide.t0) / glide.T, 0, 1),
-      e = u * u * (3 - 2 * u);
-    jumpTo(lerp(glide.from, glide.to, e));
-    zero = read() - glide.off * (1 - e);
-    if (u >= 1) {
-      glide = null;
-      ended = true;
-      zero = ride ? zero : home;
-    }
-  }
-  // Another push the same way hurries the lift along, a push the other way sends it back.
-  function nudge(dir: number, fresh: boolean, amount: number) {
-    if (!ride) return;
-    if (dir === Math.sign(ride.to - ride.at)) {
-      against = 0;
-      if (fresh) ride.rate = 2.1;
-    } else if (ride.back >= 0 && !ride.next && (against += amount) > 40)
-      go(ride.back, true, ride.to);
-  }
-  addEventListener(
-    "scroll",
-    () => {
-      if (hasEnd && !glide) ended = false;
-    },
-    { passive: true },
-  );
-  addEventListener("scrollend", () => {
-    ended = true;
-    dragging = false;
+  const navigation = createSceneNavigation({
+    root, still, copies, tileOut: (i) => tiles[i].out || 0,
+    contextLost: () => contextLost, floorHeight: H,
   });
-  addEventListener(
-    "wheel",
-    (e) => {
-      const now = performance.now(),
-        fresh = now - wheelAt > GAP;
-      wheelAt = now;
-      quiet = 0;
-      if (!e.deltaY || e.ctrlKey) return;
-      if (fresh) chosen = false;
-      glide = null;
-      nudge(
-        Math.sign(e.deltaY),
-        fresh,
-        Math.abs(e.deltaY) * (e.deltaMode ? 30 : 1),
-      );
-    },
-    { passive: true },
-  );
-  let touchY = 0;
-  addEventListener(
-    "touchstart",
-    (e) => {
-      touching = true;
-      glide = null;
-      touchY = e.touches[0].clientY;
-      against = 0;
-    },
-    { passive: true },
-  );
-  addEventListener(
-    "touchmove",
-    (e) => {
-      const dy = touchY - e.touches[0].clientY;
-      if (Math.abs(dy) < 24) return;
-      touchY = e.touches[0].clientY;
-      nudge(Math.sign(dy), true, 41);
-    },
-    { passive: true },
-  );
-  // Dragging the scrollbar: let go first, then the lift moves.
-  addEventListener(
-    "pointerdown",
-    (e) => {
-      glide = null;
-      chosen = false;
-      dragging = e.pointerType === "mouse" && e.clientX >= root.clientWidth;
-    },
-    { passive: true },
-  );
-  for (const e of ["pointerup", "pointermove"] as const)
-    addEventListener(
-      e,
-      (ev) => {
-        if (dragging && !ev.buttons) dragging = false;
-      },
-      { passive: true },
-    );
-  const KEYS: Record<string, number> = {
-    ArrowDown: 1,
-    PageDown: 1,
-    " ": 1,
-    ArrowUp: -1,
-    PageUp: -1,
-    Home: -N,
-    End: N,
-  };
-  addEventListener("keydown", (e) => {
-    const step = KEYS[e.key] * (e.key === " " && e.shiftKey ? -1 : 1);
-    if (
-      !root.classList.contains("live") ||
-      !step ||
-      still.matches ||
-      e.ctrlKey ||
-      e.metaKey ||
-      e.altKey ||
-      !(e.target instanceof Element) ||
-      e.target.closest(
-        'a,button,summary,input,textarea,select,[contenteditable="true"]',
-      )
-    )
-      return;
-    e.preventDefault();
-    if (e.repeat && ride) return;
-    const at = ride ? ride.to : home,
-      to = clamp(at + step, 0, N - 1);
-    if (to !== at) pick(to);
-  });
-  for (const e of ["touchend", "touchcancel"] as const)
-    addEventListener(
-      e,
-      (ev) => {
-        touching = ev.touches.length > 0;
-      },
-      { passive: true },
-    );
-  addEventListener("click", (e) => {
-    if (
-      !root.classList.contains("live") ||
-      contextLost ||
-      e.defaultPrevented ||
-      e.button !== 0 ||
-      e.metaKey ||
-      e.ctrlKey ||
-      e.shiftKey ||
-      e.altKey ||
-      !(e.target instanceof Element)
-    )
-      return;
-    const a = e.target.closest<HTMLAnchorElement>('a[href^="#"]');
-    if (!a || a.target || a.hasAttribute("download")) return;
-    const i = copies.findIndex((c) => c.id === a.hash.slice(1));
-    if (i < 0) return;
-    e.preventDefault();
-    if (location.hash !== a.hash) history.pushState(null, "", a.hash);
-    pick(i);
-    copies[i].el.querySelector<HTMLElement>("h1,h2")?.focus({ preventScroll: true });
-  });
-  addEventListener("popstate", () => {
-    if (!root.classList.contains("live")) return;
-    const i = copies.findIndex((c) => `#${c.id}` === location.hash);
-    go(Math.max(i, 0), false);
-  });
-  still.addEventListener("change", () => {
-    if (still.matches && root.classList.contains("live")) go(home, false);
-  });
-  document.addEventListener("focusin", (e) => {
-    if (!root.classList.contains("live")) return;
-    const i = copies.findIndex((c) => e.target instanceof Node && c.s.contains(e.target));
-    if (i >= 0 && i !== home && !ride) go(i, false);
-  });
-
-  let aimed = -1;
-  const stops = $$<HTMLAnchorElement>(".shaft a"),
-    car = $(".shaft .car");
-
   const tick = createClockTicker(hands, still);
+  const render = createSceneRenderer({
+    root, renderer, scene, cam, floors, definitions: FLOORS, liftScene, lighting,
+    lanU, still, state, copies, navigation,
+    viewport: () => ({ headH, HT, px, cR, cU, lampH, narrow, dpr, workHeight, barHeight }),
+  });
 
   /* ---------- frame ---------- */
-  const K = V(0, 0, 0),
-    col = new THREE.Color(),
-    col2 = new THREE.Color(),
-    pools = floors.map((f) => [...f.u.uPoolI.value]),
-    shift = new THREE.Matrix4();
-  function place(f: (typeof floors)[number], y: number) {
-    if (f.y === y) return;
-    f.y = y;
-    f.g.position.y = y;
-    f.u.uBase.value = y;
-    f.u.uSunM.value
-      .copy(f.sunM)
-      .multiply(shift.makeTranslation(0, f.base - y, 0));
-    dirtyLift = true;
-  }
-  const dims = getComputedStyle(root),
-    dim = new THREE.Color(dims.getPropertyValue("--dim").trim() || "#10201d");
   let power = still.matches || params.has("p") ? 1 : 0,
     clockT = 0;
   function frame(now: number): boolean {
     if (contextLost) return false;
-    settle(now);
-    const idle = moving <= 0 && !dirty && power >= 1 && !ride;
-    if (idle && now - last < 30) return true;
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
-    last = now;
-    if (glide) follow(now);
-    goal = still.matches
-      ? read()
-      : ride
-        ? ride.to
-        : clamp(home + read() - zero, 0, N - 1);
-    const d = goal - cur;
-    if (ride) moving = 12;
-    else {
-      cur =
-        still.matches || Math.abs(d) < 0.00015
-          ? goal
-          : cur + d * (1 - Math.exp(-dt * 10));
-      moving = Math.abs(d) > 0.0002 || glide ? 12 : moving - 1;
-    }
-    dirty = false;
+    const result = navigation.step(now, power);
+    if (!result) return true;
+    const { dt, shot } = result;
     clockT += still.matches ? 0 : dt;
     shared.uTime.value = clockT;
     tick();
@@ -635,225 +168,9 @@ export async function startOfficeScene(canvas: HTMLCanvasElement) {
     // The lights come up in one even fade.
     shared.uPower.value =
       power >= 1 ? 1 : lerp(DIM, 1, smoothstep(power, 0, 1));
-    const s = ride ? advance(dt) : byScroll(cur),
-      apart = !!ride || Math.abs(zero - home) * leg > 1;
-    if (apart !== riding) {
-      riding = apart;
-      root.classList.toggle("riding", riding);
-      if (timeline && !riding) root.classList.remove("top", "bottom");
-    }
-    render(s, clockT, dt);
+    render(shot, clockT, dt);
     return true;
   }
-  function act(s: ScenePose, T: number, live: boolean, dt: number) {
-    const t = tiles[s.tile],
-      free = s.tile === s.up ? 1 - ease(s.t, 0.02, 0.15) : ease(s.t, 0.88, 1);
-    t.out = t.up?.(T, live, dt, {
-      free,
-      away: !!s.away,
-      rest: calm || still.matches,
-    });
-    calm = false;
-  }
-  function render(s: ScenePose, T: number, dt: number) {
-    const y1 = s.y0 - H,
-      blend = s.old >= 0,
-      at = ride ? ride.to : clamp(Math.round(cur), 0, N - 1);
-    // The floors in this shot; everything else is out of the picture.
-    const shown = new Map([
-      [s.up, s.y0],
-      [s.lo, y1],
-    ]);
-    if (s.camY < y1 + 7 && s.lo + 1 < N) shown.set(s.lo + 1, y1 - H);
-    if (blend) shown.set(s.old, s.oldUp ? s.y0 : y1);
-    const fresh = s.oldUp ? s.up : s.lo;
-    floors.forEach((f) => {
-      const y = shown.get(f.i);
-      f.g.visible = y !== undefined;
-      if (y === undefined) return;
-      place(f, y);
-      grainSide(
-        f.mats,
-        blend ? (f.i === s.old ? -1 : f.i === fresh ? 1 : 0) : 0,
-      );
-    });
-    grainMask.visible = blend;
-    grainMask.material.uniforms.uMix.value = s.mix;
-    floors.forEach((f) => {
-      if (f.g.visible)
-        f.i === s.up
-          ? say(
-              f,
-              s.renames && s.mix < 0.5 ? s.old : s.says,
-              s.renames ? Math.abs(1 - 2 * s.mix) : 1,
-            )
-          : say(
-              f,
-              f.i + 1,
-              blend && (f.i === s.old || f.i === fresh)
-                ? f.i === s.old
-                  ? 1 - s.mix
-                  : s.mix
-                : 1,
-            );
-    });
-    // Lift
-    lift.position.set(LX, s.cabin, LZ);
-    const full = 4.1,
-      hgt = lerp(0.42, full, s.close),
-      low = lerp(
-        lampH + (narrow && FLOORS[s.tile].key === "coffee" ? 0.6 : 0),
-        0.03,
-        s.close,
-      );
-    lantern.setPose(low, hgt);
-    lanU.closed.value = s.close;
-    const fu = floors[s.tile].u;
-    tiles.forEach((t, i) => {
-      t.g.visible = i === s.tile;
-    });
-    const live = !still.matches && s.close < 0.6;
-    act(s, T, live, dt);
-    const ghost = s.close > 0.02;
-    tiles[s.tile].ghosts.forEach((g) => {
-      g.visible = ghost;
-    });
-    if (liftU.uIndex.value !== s.tile || dirtyLift) {
-      for (const k of ["uIndex", "uBase", "uAmb", "uSun"] as const)
-        liftU[k].value = fu[k].value;
-      liftU.uSunDir.value.copy(fu.uSunDir.value);
-      liftU.uSunCol.value.copy(fu.uSunCol.value);
-      liftU.uShade.value.copy(fu.uShade.value);
-      liftU.uWin.value.copy(fu.uWin.value);
-      liftU.uPane.value.copy(fu.uPane.value);
-      liftU.tSun.value = fu.tSun.value;
-      liftU.uSunM.value = fu.uSunM.value;
-      liftU.uPools.value = fu.uPools.value;
-      liftU.uPoolI.value = fu.uPoolI.value;
-      dirtyLift = false;
-    }
-    const rel = s.cabin - s.y0;
-    lantern.hidden.visible = rel < -0.15 && rel > -13;
-    hiddenMaterial.uniforms.uSlab.value.set(s.y0, smoothstep(-rel, 4.6, 6));
-    shared.uLamp.value.set(LX, s.cabin + low + 0.1, LZ, 1.05 * (1 - s.close));
-    shared.uLantern.value.set(LX, s.cabin + 1.5, LZ, s.close);
-    // Hatches and room lights
-    floors.forEach((f) => {
-      if (!f.g.visible) return;
-      const above = f.y - s.cabin,
-        shut =
-          f.y > s.cabin + 0.01
-            ? smoothstep(above, 4.6, 6)
-            : f.y < s.cabin - 0.01
-              ? 1
-              : 0;
-      f.leaves.forEach((l) => {
-        l.visible = shut > 0.001;
-        l.position.z = l.userData.s * (TZ / 4 + (1 - shut) * (TZ / 2 + 0.02));
-        if (shut < 1) l.position.y = -0.012;
-        else l.position.y = -0.002;
-      });
-      const near = clamp(1.35 - Math.abs(above) / 7, 0.25, 1);
-      const iP = f.u.uPoolI.value;
-      for (let j = 0; j < 4; j++) {
-        const pick =
-          f.f.key === "work" && state.sel >= 0
-            ? state.sel === j
-              ? 1.75
-              : 0.35
-            : 1;
-        iP[j] += (pools[f.i][j] * near * pick - iP[j]) * Math.min(1, dt * 7);
-      }
-      state.reducedMotion = still.matches;
-      f.update?.(T, state, dt);
-    });
-    // Moving shadows
-    const near = s.cabin > s.y0 - H / 2 ? s.up : s.lo;
-    shared.uDynFloor.value = near;
-    const af = floors[near];
-    const vis = floors.map((f) => f.g.visible);
-    floors.forEach((f) => {
-      f.g.visible = f.i === near;
-    });
-    grainMask.visible = false;
-    lighting.renderDynamic(af);
-    floors.forEach((f, i) => {
-      f.g.visible = vis[i];
-    });
-    grainMask.visible = blend;
-    // Camera, snapped to device pixels so the grain sits still
-    const howCopy = copies[howIndex];
-    const howPanTarget = howCopy && narrow && !ride && Math.abs(cur - howIndex) < 0.2
-      ? clamp(howCopy.top + howCopy.el.offsetHeight + 58 - (HT / 2 - (0.45 - cU) * px), 0, 64) / px
-      : 0;
-    const spot = narrow && !ride && Math.abs(cur - 1) < 0.2 && projectSpots[state.open];
-    const middle = (copies[1].top + workHeight + HT - barHeight) / 2;
-    const pan = updateViewMotion({
-      how: howPanTarget,
-      r: spot ? spot[0] - cR : 0,
-      u: spot ? spot[1] - cU + (middle - HT / 2) / px : 0,
-    }, dt, still.matches);
-    if (pan.moving) moving = Math.max(moving, 3);
-    const unit = 1 / (px * dpr),
-      camU = Math.round((cU + pan.how + s.camY * 0.8164966) / unit) * unit,
-      camR = Math.round((cR + pan.r) / unit) * unit,
-      panU = Math.round(pan.u / unit) * unit;
-    K.set(0, 0, 0).addScaledVector(R, camR).addScaledVector(U, camU + panU);
-    cam.position.copy(K).addScaledVector(DIR, 90);
-    cam.lookAt(K);
-    cam.updateMatrixWorld();
-    renderer.setRenderTarget(null);
-    renderer.render(scene, cam);
-    // Copy is fixed to its wall
-    copies.forEach((c, i) => {
-      const f = floors[i],
-        y = -((ride ? f.y : f.base) * 0.8164966 + cU - camU) * px,
-        out = ride && !shown.has(i),
-        part = blend ? (i === s.old ? 1 - s.mix : i === fresh ? s.mix : 1) : 1,
-        o = out
-          ? 0
-          : part * (narrow ? 1 - smoothstep(Math.abs(y) / HT, 0.02, 0.2) : 1);
-      c.el.style.transform = `translate3d(0,${out ? -4 * HT : y.toFixed(2)}px,0)`;
-      c.el.style.visibility = "visible";
-      c.el.style.opacity = o === 1 ? "" : o.toFixed(3);
-      c.el.style.setProperty(
-        "--cut",
-        `${Math.max(-60, headH - c.top - y).toFixed(1)}px`,
-      );
-    });
-    const down = (s.y0 - s.camY) / H;
-    col.set(FLOORS[s.up].wall);
-    col2.set(FLOORS[s.lo].wall);
-    if (blend)
-      (s.oldUp ? col : col2).lerp(
-        new THREE.Color(FLOORS[s.old].wall),
-        1 - s.mix,
-      );
-    col.lerp(col2, smoothstep(down, 0.3, 0.7));
-    if (shared.uPower.value < 1)
-      col.lerp(dim, 1 - smoothstep(shared.uPower.value, DIM, 1));
-    root.style.setProperty("--wall", `#${col.getHexString()}`);
-    car.style.setProperty(
-      "--at",
-      ((s.at >= 0 ? s.at : (s.y0 - s.cabin) / H + s.up) / (N - 1)).toFixed(4),
-    );
-    root.classList.toggle("top", (s.at >= 0 ? s.at : cur) < 0.45);
-    const aim = ride ? home : -1;
-    if (aim !== aimed) {
-      aimed = aim;
-      stops.forEach((x, i) => x.classList.toggle("next", i === aim));
-    }
-    if (at !== active) {
-      active = at;
-      stops.forEach((x, i) =>
-        i === at
-          ? x.setAttribute("aria-current", "location")
-          : x.removeAttribute("aria-current"),
-      );
-      if (!ride) setHash(at);
-    }
-  }
-  let dirtyLift = true;
 
   const projects = $$<HTMLDetailsElement>("#work details.project");
   state.open = projects.findIndex((project) => project.open);
@@ -863,16 +180,13 @@ export async function startOfficeScene(canvas: HTMLCanvasElement) {
     if (!(event instanceof CustomEvent) || typeof event.detail?.open !== "number" || typeof event.detail?.selected !== "number") return;
     state.open = event.detail.open;
     state.sel = event.detail.selected;
-    dirty = true;
-    moving = Math.max(moving, 3);
+    navigation.wake();
   });
 
   addEventListener("resize", () => {
     if (contextLost || !root.classList.contains("live")) return;
     resize();
-    glide = null;
-    jumpTo(home * leg);
-    zero = ride ? zero : home;
+    navigation.resize();
   });
   resize();
   await renderer.compileAsync(scene, cam);
@@ -880,12 +194,10 @@ export async function startOfficeScene(canvas: HTMLCanvasElement) {
   root.classList.add("live");
   W = 0;
   resize();
-  const first = copies.findIndex((c) => `#${c.id}` === location.hash);
-  if (first > 0) go(first, false);
-  else home = zero = Math.round(read());
+  navigation.initialize();
   shared.uPower.value = power >= 1 ? 1 : DIM;
   tick();
-  render(byScroll(cur), 0, 0.016);
+  render(navigation.initialPose(), 0, 0.016);
   if (contextLost) return;
   root.classList.add("live");
   root.classList.remove("desk-scene-loading");
@@ -893,7 +205,7 @@ export async function startOfficeScene(canvas: HTMLCanvasElement) {
   if (!params.has("freeze"))
     setTimeout(
       () => {
-        last = performance.now();
+        navigation.start(performance.now());
         startSceneLoop(frame, failScene, () => contextLost);
       },
       still.matches ? 0 : 260,
