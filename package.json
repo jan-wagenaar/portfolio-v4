@@ -1,11 +1,28 @@
 {
-  "name": "portfolio-assets-pilot",
+  "name": "portfolio-v4",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@11.24.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
-    "prototype:assets": "node prototype-assets-pilot\\server.mjs"
+    "dev": "astro dev",
+    "build": "astro check && astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "prototype:assets": "node prototype-assets-pilot\\server.mjs",
+    "baseline:capture": "node scripts/capture-baseline.mjs"
   },
   "devDependencies": {
-    "three": "0.188.0"
+    "@astrojs/check": "0.9.12",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "astro": "7.5.4",
+    "three": "0.188.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
   }
 }

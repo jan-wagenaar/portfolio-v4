@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.24.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:unit
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run test:e2e
+      - run: pnpm run build
+      - name: Build for a GitHub Pages project subpath
+        env:
+          ASTRO_BASE: /portfolio-v4
+        run: pnpm run build
+      - name: Test the production build under its project subpath
+        env:
+          ASTRO_BASE: /portfolio-v4
+          E2E_PREVIEW: "true"
+        run: pnpm run test:e2e

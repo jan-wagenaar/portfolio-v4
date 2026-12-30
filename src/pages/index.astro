@@ -1,0 +1,137 @@
+---
+import { siteAssetPath } from "../lib/site-base";
+
+const deskIllustration = siteAssetPath("/desk.svg", import.meta.env.BASE_URL);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="A quiet desk to begin exploring the portfolio."
+    />
+    <title>Desk | Portfolio</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Desk | Portfolio" />
+    <meta
+      property="og:description"
+      content="A quiet desk to begin exploring the portfolio."
+    />
+    <meta name="twitter:card" content="summary" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <main>
+      <header>
+        <p>Portfolio</p>
+        <h1>Desk</h1>
+      </header>
+      <div id="desk-scene" aria-hidden="true">
+        <img src={deskIllustration} alt="" width="720" height="520" />
+      </div>
+    </main>
+  </body>
+</html>
+
+<style>
+  :root {
+    color: #263b36;
+    background: #f4f1e7;
+    font-family: "DM Sans", "Segoe UI", sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(260px, 0.8fr) minmax(420px, 1.2fr);
+    align-items: center;
+    gap: clamp(24px, 5vw, 80px);
+    width: min(1200px, 100%);
+    min-height: 100vh;
+    margin: 0 auto;
+    padding: clamp(28px, 7vw, 88px);
+  }
+
+  header p {
+    margin: 0 0 16px;
+    color: #5b7767;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(3rem, 8vw, 6rem);
+    font-weight: 500;
+    letter-spacing: -0.07em;
+    line-height: 0.95;
+  }
+
+  #desk-scene {
+    width: 100%;
+    animation: desk-drift 12s ease-in-out infinite alternate;
+    transition: filter 900ms ease;
+  }
+
+  #desk-scene img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  @media (max-width: 760px) {
+    main {
+      grid-template-columns: minmax(0, 1fr);
+      align-content: center;
+      gap: 20px;
+      min-height: 100svh;
+      padding: 32px 24px;
+    }
+
+    h1 {
+      font-size: clamp(3.5rem, 17vw, 5rem);
+    }
+
+    #desk-scene {
+      width: min(100%, 520px);
+      margin: 0 auto;
+    }
+  }
+
+  @keyframes desk-drift {
+    from {
+      transform: translateY(0);
+    }
+
+    to {
+      transform: translateY(-5px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      scroll-behavior: auto !important;
+      transition: none !important;
+    }
+  }
+</style>

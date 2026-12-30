@@ -1,0 +1,96 @@
+import { expect, test } from "@playwright/test";
+
+test("Desk stays readable and useful without JavaScript", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+
+  await page.goto("./", { waitUntil: "domcontentloaded" });
+
+  await expect(page.getByRole("heading", { name: "Desk" })).toBeVisible();
+  await expect(page.locator("#desk-scene")).toBeVisible();
+  await expect(page.locator("#desk-scene img")).toHaveAttribute("alt", "");
+  await expect
+    .poll(() => page.locator("#desk-scene img").evaluate((image) => image.naturalWidth))
+    .toBe(720);
+  await expect(page.locator("canvas")).toHaveCount(0);
+
+  await context.close();
+});
+
+test("Desk stays visible when WebGL is unavailable", async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      if (typeof type === "string" && type.includes("webgl")) return null;
+      return getContext.call(this, type, ...args);
+    };
+  });
+
+  await page.goto("./", { waitUntil: "domcontentloaded" });
+
+  await expect(page.getByRole("heading", { name: "Desk" })).toBeVisible();
+  await expect(page.locator("#desk-scene")).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+});
+
+test("Desk motion remains subtle by default and stops for reduced-motion visitors", async ({
+  browser,
+}) => {
+  const normalContext = await browser.newContext();
+  const normalPage = await normalContext.newPage();
+  await normalPage.goto("./", { waitUntil: "domcontentloaded" });
+  await expect
+    .poll(() =>
+      normalPage.locator("#desk-scene").evaluate((scene) => getComputedStyle(scene).animationName)
+    )
+    .toBe("desk-drift");
+
+  const reducedContext = await browser.newContext({ reducedMotion: "reduce" });
+  const reducedPage = await reducedContext.newPage();
+  await reducedPage.goto("./", { waitUntil: "domcontentloaded" });
+  const reducedMotion = await reducedPage.locator("#desk-scene").evaluate((scene) => {
+    const style = getComputedStyle(scene);
+    return { animationName: style.animationName, transitionDuration: style.transitionDuration };
+  });
+
+  expect(reducedMotion).toEqual({ animationName: "none", transitionDuration: "0s" });
+  await normalContext.close();
+  await reducedContext.close();
+});
+
+test("Desk fits a narrow mobile viewport without horizontal scrolling", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+
+  await page.goto("./", { waitUntil: "domcontentloaded" });
+
+  await expect(page.getByRole("heading", { name: "Desk" })).toBeVisible();
+  const dimensions = await page.evaluate(() => ({
+    content: document.documentElement.scrollWidth,
+    viewport: document.documentElement.clientWidth,
+  }));
+  expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
+
+  await context.close();
+});
+
+test("Desk exposes social preview metadata without asserting an unknown domain", async ({
+  page,
+}) => {
+  await page.goto("./", { waitUntil: "domcontentloaded" });
+
+  await expect(page).toHaveTitle("Desk | Portfolio");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    "content",
+    "A quiet desk to begin exploring the portfolio."
+  );
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    "content",
+    "Desk | Portfolio"
+  );
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+    "content",
+    "summary"
+  );
+  await expect(page.locator('link[rel="canonical"], meta[property="og:url"]')).toHaveCount(0);
+});

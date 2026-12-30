@@ -1,0 +1,33 @@
+{
+  "capturedAt": "2026-12-30T09:36:26.807Z",
+  "page": "http://127.0.0.1:4321",
+  "reference": "Local Desk rebuild; not a capture of the private prototype.",
+  "browser": "Chromium 161.0.8219.4",
+  "conditions": "Windows, localhost, unthrottled, desktop and mobile CSS viewports, DPR 1.",
+  "measurements": [
+    {
+      "viewport": "1365x768",
+      "deviceScaleFactor": 1,
+      "reducedMotion": "no-preference",
+      "responseStartMs": 27,
+      "domContentLoadedMs": 59,
+      "loadEventMs": 237,
+      "measurableTransferBytes": 1641,
+      "resourceCount": 2,
+      "imageReady": true,
+      "animationFramesPerSecond": 61
+    },
+    {
+      "viewport": "390x844",
+      "deviceScaleFactor": 1,
+      "reducedMotion": "no-preference",
+      "responseStartMs": 12,
+      "domContentLoadedMs": 27,
+      "loadEventMs": 111,
+      "measurableTransferBytes": 1641,
+      "resourceCount": 2,
+      "imageReady": true,
+      "animationFramesPerSecond": 61
+    }
+  ]
+}
