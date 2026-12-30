@@ -1,22 +1,13 @@
 import * as THREE from "three";
 import { Kit, V } from "./geometry.js";
-import { janAt, plant } from "./desk.js";
+import { plant } from "./desk.js";
+import { janAt } from "./personPlacement";
+import { wrist } from "./wrist";
 
 const bone = "#efe6d2",
   ink = "#1d1719",
   wood = "#b57a45",
   brass = "#c79a4a";
-const wrist = (to, dir, palm, at) => {
-  const y = dir.clone().normalize(),
-    x = palm.clone().addScaledVector(y, -y.dot(palm)).normalize(),
-    z = V(0, 0, 0).crossVectors(x, y);
-  return to
-    .clone()
-    .addScaledVector(x, -at[0])
-    .addScaledVector(y, -at[1])
-    .addScaledVector(z, -at[2]);
-};
-
 /* ---------- floor 3: how I work, a switchboard ---------- */
 const CABLES = [
   ["#d9653b", 0.1, 0.24, 0.52, 0.8],

@@ -2,13 +2,28 @@ import { MathUtils } from "three";
 
 const { clamp, lerp } = MathUtils;
 
-export function createRideGeometry(floorCount, floorHeight) {
-  function ease(t, start, end) {
+export interface RidePosition {
+  up: number;
+  lo: number;
+  t: number;
+}
+
+export interface RideLeg {
+  up: number;
+  lo: number;
+  a: number;
+  b: number;
+  old?: number;
+  oldUp?: boolean;
+}
+
+export function createRideGeometry(floorCount: number, floorHeight: number) {
+  function ease(t: number, start: number, end: number) {
     const x = clamp((t - start) / (end - start), 0, 1);
     return x * x * x * (x * (x * 6 - 15) + 10);
   }
 
-  function between(position, reducedMotion) {
+  function between(position: number, reducedMotion: boolean): RidePosition {
     const up = Math.min(
       reducedMotion ? Math.round(position) : Math.floor(position),
       floorCount - 2,
@@ -17,9 +32,9 @@ export function createRideGeometry(floorCount, floorHeight) {
     return { up, lo: up + 1, t: reducedMotion ? Math.round(t) : t };
   }
 
-  function route(destination, position) {
+  function route(destination: number, position: RidePosition): RideLeg[] {
     const { up, lo, t } = position;
-    const legs = [];
+    const legs: RideLeg[] = [];
     if (destination === up || destination === lo)
       return [{ up, lo, a: t, b: destination === up ? 0 : 1 }];
     const down = destination > (t < 0.5 ? up : lo);
@@ -44,7 +59,7 @@ export function createRideGeometry(floorCount, floorHeight) {
     return legs;
   }
 
-  function pose(up, lo, y0, t) {
+  function pose(up: number, lo: number, y0: number, t: number) {
     const y1 = y0 - floorHeight;
     const close = ease(t, 0.03, 0.2) * (1 - ease(t, 0.83, 0.97));
     const cabin = lerp(y0, y1, ease(t, 0.13, 0.86));
@@ -64,7 +79,7 @@ export function createRideGeometry(floorCount, floorHeight) {
     };
   }
 
-  function at(position, reducedMotion) {
+  function at(position: number, reducedMotion: boolean) {
     const { up, lo, t } = between(position, reducedMotion);
     return pose(up, lo, -up * floorHeight, t);
   }
@@ -72,7 +87,7 @@ export function createRideGeometry(floorCount, floorHeight) {
   return {
     at,
     between,
-    duration: (leg) => 2.5 * Math.abs(leg.b - leg.a) ** 0.6,
+    duration: (leg: RideLeg) => 2.5 * Math.abs(leg.b - leg.a) ** 0.6,
     ease,
     pose,
     route,

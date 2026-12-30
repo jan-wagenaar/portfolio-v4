@@ -1,21 +1,14 @@
 import * as THREE from "three";
 import { Kit, V, loft, rng } from "./geometry.js";
-import { GRIP, Jan } from "./person.js";
-import { D, HUMAN, SLAB, WIDE, cup, lounge } from "./desk.js";
+import { GRIP } from "./person.js";
+import { janAt } from "./personPlacement";
+import { D, SLAB, WIDE, cup, lounge } from "./desk.js";
 
 const bone = "#efe6d2",
   ink = "#1d1719",
   steel = "#aeb0aa",
   wood = "#b57a45",
   brass = "#c79a4a";
-const janAt = (mats, x, z, ry, pose) => {
-  const jan = new Jan(mats, pose);
-  jan.g.scale.setScalar(HUMAN);
-  jan.g.position.set(x, 0, z);
-  jan.g.rotation.y = ry;
-  return jan;
-};
-
 export function tileCoffee(g, mats) {
   const k = new Kit(),
     tx = 0.55,

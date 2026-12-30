@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { Kit, loft, rng } from "./geometry.js";
-import { janAt, D } from "./desk.js";
+import { D } from "./desk.js";
+import { HUMAN, janAt } from "./personPlacement";
 
-const HUMAN = 1.35,
-  bone = "#efe6d2",
+const bone = "#efe6d2",
   ink = "#1d1719",
   steel = "#aeb0aa",
   wood = "#b57a45",

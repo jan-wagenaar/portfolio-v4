@@ -23,7 +23,7 @@ Experience, Off the clock and Coffee scenes and still fallbacks.
 
 ## Local development
 
-Requires Node.js 22.12 or newer and pnpm 11.
+Requires Node.js 22.12 or newer and pnpm 12.
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -60,7 +60,7 @@ Add its navigation entry to `src/lib/floors.ts`, then render `Floor` in
 default slot and optional decorative content in its `scene` slot. Add its wide and narrow
 stills under `src/assets/stills/` using the existing floor ID.
 
-Register a matching, ordered scene in `src/scene/floors.js`. Its lazy loader supplies
+Register a matching, ordered scene in `src/scene/floors.ts`. Its lazy loader supplies
 `room(kit, dynamicGroup, materials)` and `tile(group, materials)` builders; they may
 return animation callbacks. The room callback receives `(time, state, delta)`;
 the tile callback receives `(time, live, delta, pose)`, where `pose` contains `free`,

@@ -1,7 +1,7 @@
 // Each floor: palette, light, and what stands in it. Units: a person is about 2.45 tall.
 import * as THREE from "three";
 import { Kit, loft, ribbon, rng } from "./geometry.js";
-import { Jan } from "./person.js";
+import { HUMAN, janAt } from "./personPlacement";
 export const D = 8.5,
   SLAB = 0.9,
   H = 19.8,
@@ -9,7 +9,6 @@ export const D = 8.5,
   LZ = 0,
   TX = 2.6,
   TZ = 2.5,
-  HUMAN = 1.35,
   WIDE = 30;
 const butter = "#f2bd5c",
   bone = "#efe6d2",
@@ -420,13 +419,6 @@ export function lounge(k, x, z, ry, col, book) {
       k.box(0.21, 0.025, 0.15, 0.06, 0.405, 0.05, book, { ry: 0.4, rz: 0.09 });
   });
 }
-export const janAt = (mats, x, z, ry, pose) => {
-  const j = new Jan(mats, pose);
-  j.g.scale.setScalar(HUMAN);
-  j.g.position.set(x, 0, z);
-  j.g.rotation.y = ry;
-  return j;
-};
 
 /* ---------- floor 5: desk ---------- */
 function tileDesk(g, mats) {

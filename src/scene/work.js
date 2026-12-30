@@ -1,32 +1,16 @@
 import * as THREE from "three";
 import { Kit, V, loft, rng } from "./geometry.js";
-import { Jan, thumb, openHand } from "./person.js";
+import { thumb, openHand } from "./person.js";
+import { janAt } from "./personPlacement";
+import { wrist } from "./wrist";
 import map from "./work-map.json";
 import { THICK, onPad, printout, review } from "./printout.js";
 
-const HUMAN = 1.35;
 const bone = "#efe6d2",
   ink = "#1d1719",
   steel = "#aeb0aa",
   wood = "#b57a45",
   brass = "#c79a4a";
-const wrist = (to, dir, palm, at) => {
-  const y = dir.clone().normalize(),
-    x = palm.clone().addScaledVector(y, -y.dot(palm)).normalize(),
-    z = V(0, 0, 0).crossVectors(x, y);
-  return to
-    .clone()
-    .addScaledVector(x, -at[0])
-    .addScaledVector(y, -at[1])
-    .addScaledVector(z, -at[2]);
-};
-const janAt = (mats, x, z, ry, pose) => {
-  const j = new Jan(mats, pose);
-  j.g.scale.setScalar(HUMAN);
-  j.g.position.set(x, 0, z);
-  j.g.rotation.y = ry;
-  return j;
-};
 function duck(k, x, y, z, ry) {
   k.at(x, y, z, ry, () => {
     const c = "#f3c62f",

@@ -3,7 +3,7 @@ export function officeLayout() {
   const width = root.clientWidth;
   const height = innerHeight;
   const narrow = width / height < 1.12 || (width < 760 && height > 520);
-  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
   const view = narrow
     ? clamp(
         (height / width) * 5,

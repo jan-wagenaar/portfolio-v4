@@ -16,10 +16,11 @@ import {
 } from "./materials.js";
 import { Kit, V } from "./geometry.js";
 import { shell, clock, D, SLAB, H, LX, LZ, TX, TZ } from "./desk.js";
-import { loadFloorScenes } from "./floors.js";
-import { officeLayout } from "./officeLayout.js";
-import { createLantern } from "./lantern.js";
-import { createRideGeometry } from "./rideGeometry.js";
+import { loadFloorScenes } from "./floors";
+import { officeLayout } from "./officeLayout";
+import { createLantern } from "./lantern";
+import { createRideGeometry } from "./rideGeometry";
+import { createClockTicker } from "./clockTicker";
 
 const $ = (s, r = document) => r.querySelector(s),
   $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -729,41 +730,7 @@ export async function startOfficeScene(canvas) {
   const stops = $$(".shaft a"),
     car = $(".shaft .car");
 
-  /* ---------- clocks ---------- */
-  const inAmsterdam = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Amsterdam",
-    hour: "numeric",
-    minute: "numeric",
-    second: "numeric",
-    hourCycle: "h23",
-  });
-  let offset = 0,
-    offsetAt = -1;
-  function tick() {
-    const ms = Date.now(),
-      min = Math.floor(ms / 6e4);
-    if (min !== offsetAt) {
-      offsetAt = min;
-      const p = Object.fromEntries(
-        inAmsterdam.formatToParts(ms).map((x) => [x.type, +x.value]),
-      );
-      offset =
-        p.hour * 3600 +
-        p.minute * 60 +
-        p.second -
-        (Math.floor(ms / 1000) % 86400);
-    }
-    const now = (((ms / 1000) % 86400) + offset + 86400) % 86400,
-      sec = Math.floor(now),
-      q = Math.min(1, (now - sec) / 0.16),
-      second = sec - 1 + q + 0.5 * Math.sin(q * Math.PI) * (1 - q);
-    for (const [h, m, s] of hands) {
-      h.rotation.x = (-sec / 43200) * Math.PI * 2;
-      m.rotation.x = (-sec / 3600) * Math.PI * 2;
-      s.rotation.x = (-second / 60) * Math.PI * 2;
-      s.visible = !still.matches;
-    }
-  }
+  const tick = createClockTicker(hands, still);
 
   /* ---------- frame ---------- */
   const K = V(0, 0, 0),

@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { Kit, V, loft, rng } from "./geometry.js";
 import { thumb } from "./person.js";
-import { cup, lounge, janAt } from "./desk.js";
+import { cup, lounge } from "./desk.js";
+import { janAt } from "./personPlacement";
 
 const bone = "#efe6d2",
   ink = "#1d1719",
