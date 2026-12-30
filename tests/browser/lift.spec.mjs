@@ -157,3 +157,39 @@ test("mobile touch swipes move to Selected work", async ({ browser }) => {
   await expect(page.getByRole("link", { name: "4 Selected work" })).toHaveAttribute("aria-current", "location", { timeout: 30_000 });
   await context.close();
 });
+
+test("the mobile contact link stays visible as the intro moves past it", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+  const page = await context.newPage();
+  await page.goto("./");
+  await expect(page.locator("canvas[data-ready]")).toBeVisible({ timeout: 90_000 });
+
+  await page.evaluate(() => {
+    const requestFrame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => requestFrame((time) => {
+      if (window.motionFrameCaptured) return;
+      callback(time);
+      const top = document.querySelector("#desk h1").getBoundingClientRect().top;
+      if (top > 0 && top < 45) window.motionFrameCaptured = true;
+    });
+  });
+  await page.getByRole("link", { name: "Take the lift down" }).click();
+  await page.waitForFunction(() => window.motionFrameCaptured, null, { polling: 100, timeout: 60_000 });
+  const bounds = await page.getByRole("link", { name: "Get in touch" }).boundingBox();
+  expect(bounds).not.toBeNull();
+  const screenshot = await page.screenshot({ clip: bounds });
+  const pixel = await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    return [...context.getImageData(image.width - 8, image.height - 8, 1, 1).data];
+  }, screenshot.toString("base64"));
+  expect(pixel.slice(0, 3)).toEqual([29, 23, 25]);
+  await context.close();
+});

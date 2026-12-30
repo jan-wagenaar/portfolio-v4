@@ -61,7 +61,9 @@ stills under `src/assets/stills/` using the existing floor ID.
 
 Register a matching, ordered scene in `src/scene/floors.js`. Its lazy loader supplies
 `room(kit, dynamicGroup, materials)` and `tile(group, materials)` builders; they may
-return animation callbacks. The renderer checks that scene and content IDs match. Keep
+return animation callbacks. The room callback receives `(time, state, delta)`;
+the tile callback receives `(time, live, delta, pose)`, where `pose` contains `free`,
+`away`, and `rest` values. The renderer checks that scene and content IDs match. Keep
 essential content independent of the scene so the still and no-JavaScript paths work.
 
 See [Desk baseline evidence](docs/baseline/desk.md) and the [existing static asset pilot

@@ -19,14 +19,11 @@ import { shell, clock, D, SLAB, H, LX, LZ, TX, TZ } from "./desk.js";
 import { loadFloorScenes } from "./floors.js";
 import { officeLayout } from "./officeLayout.js";
 import { createLantern } from "./lantern.js";
+import { createRideGeometry } from "./rideGeometry.js";
 
 const $ = (s, r = document) => r.querySelector(s),
   $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
-const ease = (t, a, b) => {
-  const x = clamp((t - a) / (b - a), 0, 1);
-  return x * x * x * (x * (x * 6 - 15) + 10);
-};
 export async function startOfficeScene(canvas) {
   const root = document.documentElement;
   const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -35,6 +32,10 @@ export async function startOfficeScene(canvas) {
   const state = { sel: -1, open: -1 };
   const FLOORS = await loadFloorScenes(),
     N = FLOORS.length;
+  const geometry = createRideGeometry(N, H);
+  const { ease, pose, route, duration: time } = geometry;
+  const between = (position) => geometry.between(position, still.matches);
+  const byScroll = (position) => geometry.at(position, still.matches);
   const copies = $$(".floor").map((s) => ({ s, el: $(".copy", s), id: s.id }));
   if (N < 2 || copies.length !== N || FLOORS.some((floor, i) => floor.key !== copies[i].id || !copies[i].el)) {
     throw new Error("Floor content and scene registrations must match in order.");
@@ -348,43 +349,12 @@ export async function startOfficeScene(canvas) {
       seen = read();
     };
   const setHash = (i) => history.replaceState(null, "", `#${copies[i].id}`);
-  const between = (p) => {
-    const up = still.matches
-        ? Math.min(Math.round(p), N - 2)
-        : Math.min(Math.floor(p), N - 2),
-      t = p - up;
-    return { up, lo: up + 1, t: still.matches ? Math.round(t) : t };
-  };
-
   // `chosen`: this floor was picked by click or key. Only a new scroll gesture may change that, not the tail of the previous one.
   const pick = (b) => {
     go(b);
     chosen = true;
   };
 
-  // Which floors a trip passes. Two floors that aren't neighbours are simply hung directly above each other.
-  function route(b, v) {
-    const { up, lo, t } = v,
-      legs = [];
-    if (b === up || b === lo) return [{ up, lo, a: t, b: b === up ? 0 : 1 }];
-    const down = b > (t < 0.5 ? up : lo);
-    // The cabin has to be shut before its contents can change, so finish arriving first when it is nearly open.
-    if (down && t > 0.8) {
-      if (t < 1) legs.push({ up, lo, a: t, b: 1 });
-      legs.push({
-        up: lo,
-        lo: b,
-        a: 0,
-        b: 1,
-        old: lo + 1 < N && lo + 1 !== b ? lo + 1 : -1,
-      });
-    } else if (!down && t < 0.2) {
-      if (t > 0) legs.push({ up, lo, a: t, b: 0 });
-      legs.push({ up: b, lo: up, a: 1, b: 0 });
-    } else if (down) legs.push({ up, lo: b, a: t, b: 1, old: lo });
-    else legs.push({ up: b, lo, a: t, b: 0, old: up, oldUp: true });
-    return legs;
-  }
   const MIX = 0.32;
   // `back` is the floor to return to when the visitor changes their mind halfway.
   function go(b, smooth = true, back = -1) {
@@ -423,7 +393,6 @@ export async function startOfficeScene(canvas) {
     };
     cur = goal = b;
   }
-  const time = (L) => 2.5 * Math.abs(L.b - L.a) ** 0.6;
   function advance(dt) {
     const step = dt * ride.rate,
       held = Math.min(step, ride.wait);
@@ -756,31 +725,6 @@ export async function startOfficeScene(canvas) {
     col2 = new THREE.Color(),
     pools = floors.map((f) => [...f.u.uPoolI.value]),
     shift = new THREE.Matrix4();
-  // Where everything is, t of the way from the upper floor (standing at y0) to the lower one.
-  function pose(up, lo, y0, t) {
-    const y1 = y0 - H,
-      close = ease(t, 0.03, 0.2) * (1 - ease(t, 0.83, 0.97)),
-      cabin = lerp(y0, y1, ease(t, 0.13, 0.86)),
-      camY = lerp(y0, y1, ease(t, 0.17, 0.9));
-    return {
-      up,
-      lo,
-      y0,
-      t,
-      close,
-      cabin,
-      camY,
-      tile: cabin < y0 - 3.5 ? lo : up,
-      old: -1,
-      mix: 1,
-      says: lo,
-      at: -1,
-    };
-  }
-  const byScroll = (p) => {
-    const { up, lo, t } = between(p);
-    return pose(up, lo, -up * H, t);
-  };
   function place(f, y) {
     if (f.y === y) return;
     f.y = y;
