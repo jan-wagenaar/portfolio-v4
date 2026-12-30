@@ -83,6 +83,14 @@ const illustration = {
       mask-image: none;
     }
 
+    :global(html.desk-scene-loading) .copy::before,
+    :global(html.live) .copy::before {
+      background: linear-gradient(
+        color-mix(in srgb, var(--wall, color-mix(in srgb, var(--floor-color) 25%, black)) 86%, black) calc(100% - 46px),
+        transparent
+      );
+    }
+
     h2 {
       font-size: 2.5rem;
     }

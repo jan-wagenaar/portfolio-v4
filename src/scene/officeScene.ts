@@ -24,7 +24,7 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = docum
   $$ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document): T[] => [...r.querySelectorAll<T>(s)];
 
 const { lerp, smoothstep } = THREE.MathUtils;
-export async function startOfficeScene(canvas: HTMLCanvasElement) {
+export async function startOfficeScene(canvas: HTMLCanvasElement, onReady: () => void) {
   const root = document.documentElement;
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const params = new URLSearchParams(location.search);
@@ -195,12 +195,14 @@ export async function startOfficeScene(canvas: HTMLCanvasElement) {
   W = 0;
   resize();
   navigation.initialize();
+  if (root.classList.contains("scene-startup-timeout")) power = 1;
   shared.uPower.value = power >= 1 ? 1 : DIM;
   tick();
   render(navigation.initialPose(), 0, 0.016);
   if (contextLost) return;
   root.classList.add("live");
   root.classList.remove("desk-scene-loading");
+  onReady();
   canvas.dataset.ready = "true";
   if (!params.has("freeze"))
     setTimeout(

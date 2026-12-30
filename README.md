@@ -53,6 +53,12 @@ and `<floor>-narrow.webp` (780×1688, portrait viewports) exist, otherwise the g
 `public/desk.svg` illustration. Owner-approved stills are committed for `desk`, `work`,
 `how`, `experience`, `off` and `coffee`; all six floors are wired in.
 
+The temporary loading images in `src/assets/startup-stills/` are captured from this
+site's dim first scene frame. After changing scene geometry, rebuild and start the
+production preview, then run `pnpm exec node scripts\capture-startup-stills.mjs`.
+Set `STARTUP_CAPTURE_URL` for a different preview URL. Review the generated images
+before staging them; the ordinary stills remain the no-JavaScript and failure fallback.
+
 ## Adding a floor
 
 Add its navigation entry to `src/lib/floors.ts`, then render `Floor` in

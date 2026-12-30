@@ -16,6 +16,14 @@ const still = resolveStill(
     import: "default",
   }),
 );
+const startupStill = resolveStill(
+  floor,
+  import.meta.glob<string>("../assets/startup-stills/*.webp", {
+    eager: true,
+    query: "?url",
+    import: "default",
+  }),
+);
 const image = still ? { src: still.wide, ...STILL_SIZES.wide } : illustration;
 ---
 
@@ -23,6 +31,7 @@ const image = still ? { src: still.wide, ...STILL_SIZES.wide } : illustration;
   id={`${floor}-scene`}
   class="backdrop"
   data-backdrop={still ? "still" : "illustration"}
+  style={startupStill ? `--startup-wide: url("${startupStill.wide}"); --startup-narrow: url("${startupStill.narrow}")` : undefined}
   aria-hidden="true"
 >
   {
@@ -40,6 +49,7 @@ const image = still ? { src: still.wide, ...STILL_SIZES.wide } : illustration;
 
 <style>
   .backdrop {
+    --startup-image: var(--startup-wide);
     position: absolute;
     inset: 0;
     transition: filter 900ms ease;
@@ -51,6 +61,25 @@ const image = still ? { src: still.wide, ...STILL_SIZES.wide } : illustration;
     height: 100%;
     object-fit: cover;
     object-position: right bottom;
+    transition: filter 900ms ease;
+  }
+
+  :global(html.desk-scene-loading) :global(.floor:target) .backdrop::before,
+  :global(html.desk-scene-loading) :global(body:not(:has(.floor:target))) :global(#desk) .backdrop::before,
+  :global(html.scene-handoff-dimmed) :global(.floor:target) .backdrop::before,
+  :global(html.scene-handoff-dimmed) :global(body:not(:has(.floor:target))) :global(#desk) .backdrop::before,
+  :global(html.scene-startup-timeout.scene-transition-pending) :global(.floor:target) .backdrop::before,
+  :global(html.scene-startup-timeout.scene-transition-pending) :global(body:not(:has(.floor:target))) :global(#desk) .backdrop::before {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: center / cover no-repeat var(--startup-image);
+    content: "";
+    transition: opacity 900ms ease;
+  }
+
+  :global(html.scene-startup-timeout) .backdrop::before {
+    opacity: 0;
   }
 
   /* Keeps the text column readable over the rendered scene. */
@@ -74,6 +103,10 @@ const image = still ? { src: still.wide, ...STILL_SIZES.wide } : illustration;
 
   /* Matches the narrow still's <source> media query. */
   @media (max-aspect-ratio: 1/1) {
+    .backdrop {
+      --startup-image: var(--startup-narrow);
+    }
+
     .scene-image {
       object-position: center bottom;
     }

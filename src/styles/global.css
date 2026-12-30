@@ -21,6 +21,18 @@ body {
   margin: 0;
 }
 
+.intro-animating .topbar,
+.intro-animating .shaft,
+.intro-animating .floor .copy {
+  transition: opacity 300ms ease;
+}
+
+.intro-pending .topbar,
+.intro-pending .shaft,
+.intro-pending .floor .copy {
+  opacity: 0 !important;
+}
+
 :focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 4px;
@@ -60,6 +72,18 @@ html.live {
 
 .live .floor .backdrop {
   visibility: hidden;
+}
+
+.desk-scene-loading .backdrop img,
+.scene-handoff-dimmed .backdrop img {
+  filter: brightness(0.22);
+  transition: none;
+}
+
+html.live.scene-transition-pending .floor:target .backdrop,
+html.live.scene-transition-pending body:not(:has(.floor:target)) #desk .backdrop {
+  position: fixed;
+  visibility: visible;
 }
 
 @media (max-aspect-ratio: 112/100), (max-width: 759px) and (min-height: 521px) {

@@ -1,7 +1,21 @@
 <script is:inline>
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    document.documentElement.classList.add("desk-scene-loading");
-    setTimeout(() => document.documentElement.classList.remove("desk-scene-loading"), 15000);
+    const root = document.documentElement;
+    root.classList.add("desk-scene-loading", "scene-transition-pending", "intro-pending", "intro-animating");
+    const reveal = () => {
+      if (!root.classList.contains("intro-pending")) return;
+      root.classList.remove("intro-pending");
+      setTimeout(() => root.classList.remove("intro-animating"), 300);
+    };
+    setTimeout(reveal, 700);
+    setTimeout(() => {
+      if (!root.classList.contains("desk-scene-loading")) return;
+      root.classList.remove("desk-scene-loading");
+      root.classList.add("scene-startup-timeout");
+    }, 15000);
+    document.addEventListener("DOMContentLoaded", () => {
+      document.fonts.load('600 40px "Familjen Grotesk"').then(reveal, reveal);
+    }, { once: true });
   }
 </script>
 <canvas class="scene" aria-hidden="true"></canvas>
@@ -9,9 +23,21 @@
 <script>
   const canvas = document.querySelector<HTMLCanvasElement>("canvas.scene");
   if (canvas) {
-    import("../scene/officeScene.js").then(({ startOfficeScene }) => startOfficeScene(canvas)).catch((error: unknown) => {
+    const root = document.documentElement;
+    const showScene = () => {
+      if (!root.classList.contains("scene-transition-pending")) return;
+      if (!root.classList.contains("scene-startup-timeout")) {
+        root.classList.add("scene-handoff-dimmed");
+      }
+      setTimeout(() => root.classList.remove("scene-transition-pending", "scene-handoff-dimmed", "scene-startup-timeout"), 600);
+    };
+    canvas.addEventListener("webglcontextlost", () => {
+      root.classList.remove("scene-transition-pending", "scene-handoff-dimmed", "scene-startup-timeout");
+    });
+    import("../scene/officeScene.js").then(({ startOfficeScene }) => startOfficeScene(canvas, showScene)).catch((error: unknown) => {
       document.documentElement.classList.remove("desk-scene-loading");
       document.documentElement.classList.remove("live");
+      document.documentElement.classList.remove("scene-transition-pending", "scene-handoff-dimmed", "scene-startup-timeout");
       for (const copy of document.querySelectorAll<HTMLElement>(".floor .copy")) {
         copy.style.removeProperty("transform");
         copy.style.removeProperty("visibility");
@@ -31,13 +57,13 @@
     height: 100%;
     visibility: hidden;
     pointer-events: none;
+    opacity: 0;
+    transition: opacity 250ms linear;
   }
 
   .scene[data-ready] {
     visibility: visible;
+    opacity: 1;
   }
 
-  :global(html.desk-scene-loading) :global(#desk-scene) {
-    filter: brightness(0.12);
-  }
 </style>

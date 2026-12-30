@@ -145,6 +145,14 @@ const illustration = {
       mask-image: none;
     }
 
+    :global(html.desk-scene-loading) .intro::before,
+    :global(html.live) .intro::before {
+      background: linear-gradient(
+        color-mix(in srgb, var(--wall, rgb(8 24 30)) 86%, black) calc(100% - 46px),
+        transparent
+      );
+    }
+
     h1 {
       font-size: 2.5rem;
     }
