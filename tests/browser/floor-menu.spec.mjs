@@ -33,16 +33,31 @@ const pseudoBox = (car) => car.evaluate((element) => {
   };
 });
 
-for (const [layout, viewport, line, lift] of [
-  ["desktop", desktop, { width: 1, height: 230 }, { width: 9, height: 16 }],
-  ["mobile", mobile, { width: 291.7, height: 1 }, { width: 16, height: 9 }],
+// Measured from the links, because a headed scrollbar narrows the mobile menu.
+const betweenEndFloors = async (link) => {
+  const [first, last] = await Promise.all(["5 Desk", "0 Coffee"].map(async (name) => {
+    const { x, width } = await link(name).boundingBox();
+    return x + width / 2;
+  }));
+  return { x: first, width: last - first };
+};
+
+for (const [layout, viewport, lineSize, lift] of [
+  ["desktop", desktop, () => ({ width: 1, height: 230 }), { width: 9, height: 16 }],
+  [
+    "mobile",
+    mobile,
+    async (link) => ({ width: (await betweenEndFloors(link)).width, height: 1 }),
+    { width: 16, height: 9 },
+  ],
 ]) {
   test(`the ${layout} menu shows the shaft line and the lift car`, async ({ page }) => {
-    const { rail, car } = await open(page, viewport);
+    const { rail, car, link } = await open(page, viewport);
 
     await expect(rail).toBeVisible();
     await expect(rail).toHaveCSS("opacity", "1");
     const box = await rail.boundingBox();
+    const line = await lineSize(link);
     expect(box.width).toBeCloseTo(line.width, 0);
     expect(box.height).toBeCloseTo(line.height, 0);
     expect(await pseudoBox(car)).toMatchObject(lift);
@@ -104,7 +119,7 @@ test("the mobile menu sets its numbers below the shaft line", async ({ page }) =
 
   await expect(number).toHaveCSS("font-size", "17px");
   expect((await number.boundingBox()).y - (await rail.boundingBox()).y).toBeCloseTo(16.5, 0);
-  expect((await rail.boundingBox()).x).toBeCloseTo(49.2, 0);
+  expect((await rail.boundingBox()).x).toBeCloseTo((await betweenEndFloors(link)).x, 0);
   await expect(link("4 Selected work").locator(".title")).toBeHidden();
 });
 
