@@ -4,6 +4,7 @@ import Coffee from "../components/Coffee.astro";
 import Floor from "../components/Floor.astro";
 import Experience from "../components/Experience.astro";
 import FloorNavigation from "../components/FloorNavigation.astro";
+import SelectedProjects from "../components/SelectedProjects.astro";
 import HowIWork from "../components/HowIWork.astro";
 import { floors } from "../lib/floors";
 import "../styles/global.css";
@@ -33,7 +34,7 @@ const description = "Jan Wagenaar builds web applications. Take the lift down th
     <FloorNavigation />
     <main style={`--floor-count: ${floors.length}`}>
       <Desk />
-      <Floor floor={floors[1]} index={1} />
+      <Floor floor={floors[1]} index={1}><SelectedProjects /></Floor>
       <Floor floor={floors[2]} index={2}><HowIWork /></Floor>
       <Floor floor={floors[3]} index={3}><Experience /></Floor>
       <Floor floor={floors[4]} index={4}>

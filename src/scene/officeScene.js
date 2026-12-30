@@ -299,7 +299,36 @@ export async function startOfficeScene(canvas) {
     narrow = false,
     dpr = 1;
 
-  // On a phone the furniture doesn't fit beside Jan, so an open project slides the view over to its own object: [right, up] of each.
+  const projectSpots = [[-1, -3.1], [4.7, 1.4], [4, -2.7]];
+  const pan = { r: 0, u: 0, vr: 0, vu: 0 };
+  let workHeight = copies[1].el.offsetHeight,
+    barHeight = 0;
+  const projectSize = new ResizeObserver(() => {
+    workHeight = copies[1].el.offsetHeight;
+  });
+  projectSize.observe(copies[1].el);
+
+  function slide(dt) {
+    const spot = narrow && !ride && Math.abs(cur - 1) < 0.2 && projectSpots[state.open];
+    const middle = (copies[1].top + workHeight + HT - barHeight) / 2;
+    const targetR = spot ? spot[0] - cR : 0;
+    const targetU = spot ? spot[1] - cU + (middle - HT / 2) / px : 0;
+    if (still.matches) {
+      pan.r = targetR;
+      pan.u = targetU;
+      return;
+    }
+    for (const [position, velocity, target] of [["r", "vr", targetR], ["u", "vu", targetU]]) {
+      pan[velocity] += ((target - pan[position]) * 42 - pan[velocity] * 13) * dt;
+      pan[position] += pan[velocity] * dt;
+      if (Math.abs(target - pan[position]) < 0.002 && Math.abs(pan[velocity]) < 0.01) {
+        pan[position] = target;
+        pan[velocity] = 0;
+      }
+    }
+    if (pan.vr || pan.vu) moving = Math.max(moving, 3);
+  }
+
   function resize() {
     const w = root.clientWidth,
       h = innerHeight;
@@ -324,6 +353,7 @@ export async function startOfficeScene(canvas) {
     cam.updateProjectionMatrix();
     lampH = narrow ? 3.8 : 4.5;
     headH = $("header").offsetHeight;
+    barHeight = $(".shaft").offsetHeight;
     copies.forEach((c) => {
       c.top = parseFloat(getComputedStyle(c.el).top) || 0;
     });
@@ -641,7 +671,7 @@ export async function startOfficeScene(canvas) {
       e.altKey ||
       !(e.target instanceof Element) ||
       e.target.closest(
-        'a,button,input,textarea,select,[contenteditable="true"]',
+        'a,button,summary,input,textarea,select,[contenteditable="true"]',
       )
     )
       return;
@@ -955,10 +985,12 @@ export async function startOfficeScene(canvas) {
       howPanVelocity += ((howPanTarget - howPan) * 42 - howPanVelocity * 13) * dt;
       howPan += howPanVelocity * dt;
     }
+    slide(dt);
     const unit = 1 / (px * dpr),
       camU = Math.round((cU + howPan + s.camY * 0.8164966) / unit) * unit,
-      camR = Math.round(cR / unit) * unit;
-    K.set(0, 0, 0).addScaledVector(R, camR).addScaledVector(U, camU);
+      camR = Math.round((cR + pan.r) / unit) * unit,
+      panU = Math.round(pan.u / unit) * unit;
+    K.set(0, 0, 0).addScaledVector(R, camR).addScaledVector(U, camU + panU);
     cam.position.copy(K).addScaledVector(DIR, 90);
     cam.lookAt(K);
     cam.updateMatrixWorld();
@@ -1014,6 +1046,17 @@ export async function startOfficeScene(canvas) {
     }
   }
   let dirtyLift = true;
+
+  const projects = $$("#work details.project");
+  state.open = projects.findIndex((project) => project.open);
+  state.sel = state.open;
+  document.addEventListener("project-selection", (event) => {
+    if (contextLost) return;
+    state.open = event.detail.open;
+    state.sel = event.detail.selected;
+    dirty = true;
+    moving = Math.max(moving, 3);
+  });
 
   addEventListener("resize", () => {
     if (contextLost || !root.classList.contains("live")) return;
