@@ -47,7 +47,12 @@ test("the explanations and still remain available without JavaScript", async ({ 
   await expect(page.getByRole("group", { name: "How I work, step by step" })).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
   const lastExplanation = page.getByText("I rehearse slow and failing APIs with Playwright and Mock Service Worker before anyone runs into them.");
-  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await lastExplanation.scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const text = document.querySelector(".fallback dd:last-child").getBoundingClientRect();
+    const navigation = document.querySelector("nav[aria-label='Floors']").getBoundingClientRect();
+    window.scrollBy({ top: Math.max(0, text.bottom - navigation.top + 1), behavior: "instant" });
+  });
   const textBox = await lastExplanation.boundingBox();
   const navigationBox = await page.getByRole("navigation", { name: "Floors" }).boundingBox();
   expect(textBox.y + textBox.height).toBeLessThanOrEqual(navigationBox.y);

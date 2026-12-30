@@ -1,6 +1,6 @@
 # Portfolio v4
 
-Static Astro and TypeScript site with owner-approved Desk, Selected work and How I work scenes and still fallbacks.
+Static Astro and TypeScript site with owner-approved Desk, Selected work, How I work and Coffee scenes and still fallbacks.
 
 ## Code and styling conventions
 
@@ -36,7 +36,7 @@ To exercise the production build at a project subpath, build and run browser che
 `ASTRO_BASE=/portfolio-v4` and `E2E_PREVIEW=true` set in the environment. The CI workflow
 runs both root and subpath checks. Future deployment intent is GitHub Pages after a merge
 to `main`, but Pages configuration and publishing are intentionally deferred until the
-owner initiates that work.
+owner initiates that work. Set `E2E_PORT` to use a different local port for browser checks.
 
 To capture the rebuilt Desk locally, run `pnpm run build`, start
 `pnpm run preview -- --host 127.0.0.1 --port 4321`, then run `pnpm run baseline:capture`
@@ -50,7 +50,7 @@ The page is the fallback for visitors without JavaScript or WebGL, or when the s
 A floor uses a full-page still when both `src/assets/stills/<floor>-wide.webp` (1600×1000)
 and `<floor>-narrow.webp` (780×1688, portrait viewports) exist, otherwise the generic
 `public/desk.svg` illustration. Owner-approved stills are committed for `desk`, `work`,
-`how`, `experience`, `off` and `coffee`; Desk, Selected work and How I work are wired in.
+`how`, `experience`, `off` and `coffee`; Desk, Selected work, How I work and Coffee are wired in.
 
 ## Adding a floor
 

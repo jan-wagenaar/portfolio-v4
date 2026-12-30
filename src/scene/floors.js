@@ -21,6 +21,23 @@ const WORK = {
   ],
 };
 
+const COFFEE = {
+  n: 0,
+  key: "coffee",
+  name: "Coffee",
+  wall: "#22355a",
+  floor: "#2e4570",
+  stripe: "#8fb3b0",
+  shade: "#1e2050",
+  amb: 0.36,
+  sun: 0.22,
+  sunCol: "#b9cdf0",
+  sunDir: [0.42, 0.72, -0.55],
+  win: [-6, 4, -3, 3],
+  pane: [2, 0.5],
+  pools: [[4.3, 5.2, 5.2, 3.2, 1.0], [2.6, 5, -5.2, 3, 0.7]],
+};
+
 const scenes = [
   { palette: DESK, load: async () => ({ room: roomDesk, tile: tileDesk }) },
   {
@@ -53,6 +70,13 @@ const scenes = [
     load: async () => {
       const { roomHow, tileHow } = await import("./how.js");
       return { room: roomHow, tile: tileHow };
+    },
+  },
+  {
+    palette: COFFEE,
+    load: async () => {
+      const { roomCoffee, tileCoffee } = await import("./coffee.js");
+      return { room: roomCoffee, tile: tileCoffee };
     },
   },
 ];

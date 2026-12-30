@@ -57,9 +57,11 @@ export async function startOfficeScene(canvas) {
   });
   let contextLost = false;
   function failScene(message, error) {
+    const activeLink = $(".shaft a[aria-current]");
+    const activeFloor = root.classList.contains("live")
+      ? copies.find(({ id }) => `#${id}` === (activeLink?.hash || location.hash))?.s
+      : null;
     contextLost = true;
-    const activeLink = $('.shaft a[aria-current="location"]');
-    const activeFloor = activeLink && document.getElementById(activeLink.hash.slice(1));
     delete canvas.dataset.ready;
     root.classList.remove("live", "desk-scene-loading");
     for (const copy of $$(".floor .copy")) {
