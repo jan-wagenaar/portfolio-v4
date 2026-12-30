@@ -30,10 +30,63 @@ const scenes = [
       return { room: roomWork, tile: tileWork };
     },
   },
+  {
+    palette: {
+      n: 2,
+      key: "experience",
+      name: "Experience",
+      wall: "#8b3528",
+      floor: "#a34733",
+      stripe: "#e2a15a",
+      shade: "#4d2f63",
+      amb: 0.33,
+      sun: 0.95,
+      sunCol: "#ffbe7a",
+      sunDir: [0.56, 0.42, -0.7],
+      win: [-7.4, 3.0, 0.2, 5.0],
+      pane: [2.6, 0.5],
+      pools: [
+        [1.6, 6.2, -4.4, 3.2, 0.5],
+        [1.8, 5, 2.6, 3, 0.3],
+      ],
+    },
+    load: async () => {
+      const { roomExp, tileExp } = await import("./experience.js");
+      return { room: roomExp, tile: tileExp };
+    },
+  },
+  {
+    palette: {
+      n: 1,
+      key: "off",
+      name: "Off the clock",
+      wall: "#5a3154",
+      floor: "#6d3f61",
+      stripe: "#dd7f5c",
+      shade: "#2e2f66",
+      amb: 0.36,
+      sun: 0.75,
+      sunCol: "#ff9a76",
+      sunDir: [0.66, 0.27, -0.7],
+      win: [-7.8, 2.2, 2.3, 6.2],
+      pane: [3.2, 0.42],
+      pools: [
+        [5.4, 6, 6.2, 3.6, 0.42],
+        [1.4, 5, -5.2, 3, 0.5],
+      ],
+    },
+    load: async () => {
+      const { roomOff, tileOff } = await import("./off.js");
+      return { room: roomOff, tile: tileOff };
+    },
+  },
 ];
 
 export function loadFloorScenes() {
   return Promise.all(
-    scenes.map(async ({ palette, load }) => ({ ...palette, ...(await load()) })),
+    scenes.map(async ({ palette, load }) => ({
+      ...palette,
+      ...(await load()),
+    })),
   );
 }

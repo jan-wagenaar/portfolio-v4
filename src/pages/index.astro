@@ -1,6 +1,7 @@
 ---
 import Desk from "../components/Desk.astro";
 import Floor from "../components/Floor.astro";
+import Experience from "../components/Experience.astro";
 import FloorNavigation from "../components/FloorNavigation.astro";
 import { floors } from "../lib/floors";
 import "../styles/global.css";
@@ -31,6 +32,11 @@ const description = "Jan Wagenaar builds web applications. Take the lift down th
     <main style={`--floor-count: ${floors.length}`}>
       <Desk />
       <Floor floor={floors[1]} index={1} />
+      <Floor floor={floors[2]} index={2}><Experience /></Floor>
+      <Floor floor={floors[3]} index={3}>
+        <p>Most weekends start with a cappuccino and a ride out of Haarlem. Give me a gravel track through the dunes and I’ll happily take the long way home.</p>
+        <p>Lately I’ve added swimming and running to the mix. There’s a half triathlon on the calendar.</p>
+      </Floor>
     </main>
   </body>
 </html>

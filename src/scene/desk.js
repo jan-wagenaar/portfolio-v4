@@ -649,4 +649,4 @@ function roomDesk(k) {
   cup(k, 6.1, 0.67, 5.0, 0.8);
 }
 
-export { tileDesk, roomDesk };
+export { tileDesk, roomDesk, cup, lounge, janAt };
