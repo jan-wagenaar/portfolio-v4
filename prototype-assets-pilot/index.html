@@ -418,7 +418,6 @@
 
     document.querySelector('#build').addEventListener('click', () => buildAssets().catch((error) => { status.textContent = error.message; }));
     document.querySelector('#measure').addEventListener('click', measure);
-    buildAssets().then(measure).catch((error) => { status.textContent = error.message; });
   </script>
 </body>
 </html>
