@@ -59,6 +59,17 @@ const illustration = {
     letter-spacing: -0.028em;
   }
 
+  .floor#work .copy {
+    padding-bottom: 90px;
+  }
+
+  :global(html.live) .floor#work .copy {
+    max-height: calc(100svh - clamp(92px, 14.5vh, 150px) - 20px);
+    padding-bottom: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
   @media (max-aspect-ratio: 112/100), (max-width: 759px) and (min-height: 521px) {
     .copy {
       width: calc(100% - 40px);
@@ -74,6 +85,10 @@ const illustration = {
 
     h2 {
       font-size: 2.5rem;
+    }
+
+    :global(html.live) .floor#work .copy {
+      max-height: calc(100svh - 150px);
     }
   }
 </style>
