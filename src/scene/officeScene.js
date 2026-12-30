@@ -58,6 +58,8 @@ export async function startOfficeScene(canvas) {
   let contextLost = false;
   function failScene(message, error) {
     contextLost = true;
+    const activeLink = $('.shaft a[aria-current="location"]');
+    const activeFloor = activeLink && document.getElementById(activeLink.hash.slice(1));
     delete canvas.dataset.ready;
     root.classList.remove("live", "desk-scene-loading");
     for (const copy of $$(".floor .copy")) {
@@ -65,6 +67,7 @@ export async function startOfficeScene(canvas) {
       copy.style.removeProperty("visibility");
       copy.style.removeProperty("opacity");
     }
+    activeFloor?.scrollIntoView({ behavior: "instant" });
     console.error(message, error);
     dispatchEvent(new Event("scroll"));
   }

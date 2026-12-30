@@ -45,6 +45,12 @@ test("the explanations and still remain available without JavaScript", async ({ 
   await expect(page.getByText("When the names and the boundaries are right, most of the code follows.")).toBeVisible();
   await expect(page.locator("#how-scene img")).toHaveJSProperty("naturalWidth", 1600);
   await expect(page.getByRole("group", { name: "How I work, step by step" })).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const lastExplanation = page.getByText("I rehearse slow and failing APIs with Playwright and Mock Service Worker before anyone runs into them.");
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  const textBox = await lastExplanation.boundingBox();
+  const navigationBox = await page.getByRole("navigation", { name: "Floors" }).boundingBox();
+  expect(textBox.y + textBox.height).toBeLessThanOrEqual(navigationBox.y);
   await context.close();
 });
 
@@ -86,6 +92,7 @@ test("the live switchboard loads and remains usable after graphics loss", async 
   await expect.poll(async () => (await scene.screenshot()).equals(before), { timeout: 15_000 }).toBe(false);
   await scene.dispatchEvent("webglcontextlost");
   await expect(page.locator("#how-scene")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How I work" })).toBeInViewport();
   await page.getByRole("button", { name: "Bring people along" }).click();
   await expect(page.locator("#tool-note")).toContainText("an objection in week one");
   expect(errors).toEqual([]);
