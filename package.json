@@ -1,0 +1,11 @@
+{
+  "name": "portfolio-assets-pilot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prototype:assets": "node prototype-assets-pilot\\server.mjs"
+  },
+  "devDependencies": {
+    "three": "0.188.0"
+  }
+}

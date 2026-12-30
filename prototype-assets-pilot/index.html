@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Static asset prebuild pilot</title>
+  <script type="importmap">
+    {"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 16px/1.5 system-ui, sans-serif;
+      color: #28211d;
+      background: #f3efe7;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 2rem; }
+    main { max-width: 1000px; margin: 0 auto; }
+    h1 { margin: 0 0 .4rem; font-size: clamp(1.7rem, 3vw, 2.4rem); }
+    p { max-width: 70ch; }
+    .note { color: #625a54; }
+    .actions, .floors { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.25rem 0; }
+    button {
+      border: 1px solid #827365;
+      border-radius: .45rem;
+      padding: .55rem .8rem;
+      background: #fffdf8;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] { background: #34271f; border-color: #34271f; color: white; }
+    button:focus-visible { outline: 3px solid #bd7f32; outline-offset: 2px; }
+    .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .panel { padding: 1rem; border: 1px solid #d6cec2; border-radius: .65rem; background: #fffdf8; }
+    .furniture-controls { display: flex; align-items: center; gap: .75rem; margin: 1rem 0; }
+    .furniture-controls label { font-weight: 600; }
+    .furniture-controls input { flex: 1; }
+    .furniture-panels { margin-top: 1.5rem; }
+    .furniture-panels canvas { aspect-ratio: 2 / 1; background: #eee9df; }
+    h2 { margin: 0 0 .25rem; font-size: 1.1rem; }
+    canvas { display: block; width: 100%; aspect-ratio: 2 / 1; background: #33251c; border-radius: .35rem; }
+    .metrics { min-height: 7rem; padding: 1rem; border: 1px solid #d6cec2; border-radius: .65rem; background: #fffdf8; white-space: pre-wrap; font: .9rem/1.55 ui-monospace, monospace; }
+    @media (max-width: 650px) {
+      body { padding: 1rem; }
+      .panels { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Static asset prebuild pilot</h1>
+    <p>This experiment compares browser-generated floor-sign textures and first-floor static furniture against prebuilt PNG textures, a binary glTF model, and fixed-view PNG/SVG stills. Floor selection and the 3D model camera orbit remain live.</p>
+    <p class="note">The first-floor fixture set is a lightweight geometry reconstruction of the Desk room’s sideboard, books, lamp, plant, lounge chair, side table and cup. It does not import private scene source or represent the animated workstation/person. Full-scene startup, shader compilation, animation fidelity, and mobile-device performance are not measured.</p>
+
+    <div class="actions">
+      <button id="build" type="button">Build pilot assets</button>
+      <button id="measure" type="button">Run comparison</button>
+    </div>
+    <div id="floors" class="floors" aria-label="Select a floor"></div>
+    <p id="status" role="status">Build the PNG assets once, then run the comparison.</p>
+
+    <div class="panels">
+      <section class="panel" aria-labelledby="baseline-title">
+        <h2 id="baseline-title">Runtime canvas</h2>
+        <p>Text is measured and painted when the page starts.</p>
+        <canvas id="baseline" width="720" height="360" aria-label="Runtime canvas label preview"></canvas>
+      </section>
+      <section class="panel" aria-labelledby="pilot-title">
+        <h2 id="pilot-title">Prebuilt PNG</h2>
+        <p>PNG output from the same canvas paint step is fetched and decoded as an image.</p>
+        <canvas id="pilot" width="720" height="360" aria-label="Prebuilt image label preview"></canvas>
+      </section>
+    </div>
+
+    <h2>Measured results</h2>
+    <pre id="metrics" class="metrics">No comparison has run yet.</pre>
+
+    <section class="furniture-panels" aria-labelledby="furniture-title">
+      <h2 id="furniture-title">First-floor static furniture</h2>
+      <p>Rotate the two 3D views together; the rendered image stays at its baked camera angle.</p>
+      <p id="furniture-status" role="status">Furniture preview is loading.</p>
+      <div class="furniture-controls">
+        <label for="furniture-angle">View angle</label>
+        <input id="furniture-angle" type="range" min="0" max="359" value="120">
+      </div>
+      <div class="panels">
+        <section class="panel" aria-labelledby="furniture-runtime-title">
+          <h2 id="furniture-runtime-title">Runtime-built geometry</h2>
+          <canvas id="furniture-runtime" width="720" height="360" aria-label="Runtime-built first-floor furniture"></canvas>
+        </section>
+        <section class="panel" aria-labelledby="furniture-prebuilt-title">
+          <h2 id="furniture-prebuilt-title">Prebuilt binary glTF</h2>
+          <canvas id="furniture-prebuilt" width="720" height="360" aria-label="Prebuilt first-floor furniture"></canvas>
+        </section>
+        <section class="panel" aria-labelledby="furniture-image-title">
+          <h2 id="furniture-image-title">Pre-rendered PNG still</h2>
+          <p>One camera view; no parallax or relighting.</p>
+          <canvas id="furniture-image" width="720" height="360" aria-label="Fixed-view rendered first-floor furniture image"></canvas>
+        </section>
+        <section class="panel" aria-labelledby="furniture-svg-title">
+          <h2 id="furniture-svg-title">Pre-rendered SVG still</h2>
+          <p>Fixed-view vector output with a sampled floor color, flat furniture materials, and objects layered over the floor.</p>
+          <canvas id="furniture-svg" width="720" height="360" aria-label="Fixed-view SVG rendering of first-floor furniture"></canvas>
+        </section>
+      </div>
+    </section>
+  </main>
+  <script type="module">
+    import { initializeFurniturePilot } from './furniture-pilot.js';
+
+    const furniturePilot = await initializeFurniturePilot();
+    const labels = await fetch('/__labels').then((r) => r.json());
+    const font = '600 96px Arial, sans-serif';
+    const floorButtons = document.querySelector('#floors');
+    const status = document.querySelector('#status');
+    const metrics = document.querySelector('#metrics');
+    const canvases = [document.querySelector('#baseline'), document.querySelector('#pilot')];
+    const gls = canvases.map((canvas) => canvas.getContext('webgl2', { alpha: false, antialias: false }));
+    const contexts = gls.map(makeRenderer);
+    const runtimeTextures = [];
+    const pilotTextures = [];
+    let selected = 0;
+
+    function makeLabel(name) {
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      context.font = font;
+      canvas.width = Math.ceil(context.measureText(`0${labels.indexOf(name) + 1}   ${name}`).width) + 20;
+      canvas.height = 128;
+      context.font = font;
+      context.fillStyle = '#efe6d2';
+      context.textBaseline = 'middle';
+      context.fillText(`0${labels.indexOf(name) + 1}   ${name}`, 6, 68);
+      return canvas;
+    }
+
+    function makeRenderer(gl) {
+      if (!gl) throw new Error('WebGL is unavailable; this pilot needs WebGL for texture upload comparison.');
+      const vertex = gl.createShader(gl.VERTEX_SHADER);
+      gl.shaderSource(vertex, '#version 300 es\nin vec2 p; in vec2 uv; out vec2 v; uniform vec2 size; void main(){ gl_Position=vec4(p*size,0.0,1.0); v=uv; }');
+      gl.compileShader(vertex);
+      const fragment = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fragment, '#version 300 es\nprecision mediump float; in vec2 v; uniform sampler2D image; out vec4 color; void main(){ vec4 c=texture(image,v); color=vec4(mix(vec3(0.20,0.15,0.11),c.rgb,c.a),1.0); }');
+      gl.compileShader(fragment);
+      const program = gl.createProgram();
+      gl.attachShader(program, vertex);
+      gl.attachShader(program, fragment);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+      gl.useProgram(program);
+      const vertices = new Float32Array([
+        -1, -1, 0, 0,
+         1, -1, 1, 0,
+        -1,  1, 0, 1,
+         1,  1, 1, 1
+      ]);
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+      const position = gl.getAttribLocation(program, 'p');
+      const texCoord = gl.getAttribLocation(program, 'uv');
+      gl.enableVertexAttribArray(position);
+      gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 16, 0);
+      gl.enableVertexAttribArray(texCoord);
+      gl.vertexAttribPointer(texCoord, 2, gl.FLOAT, false, 16, 8);
+      gl.uniform1i(gl.getUniformLocation(program, 'image'), 0);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+      return { gl, program, size: gl.getUniformLocation(program, 'size') };
+    }
+
+    function upload(renderer, source) {
+      const { gl } = renderer;
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+      return texture;
+    }
+
+    function draw(renderer, canvas, texture, width, height) {
+      const { gl } = renderer;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0.20, 0.15, 0.11, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      const aspect = width / height;
+      const displayWidth = Math.min(0.9, 0.72 * aspect);
+      gl.uniform2f(renderer.size, displayWidth, displayWidth / aspect);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    function select(index) {
+      selected = index;
+      [...floorButtons.children].forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+      const base = runtimeTextures[index];
+      const prebuilt = pilotTextures[index];
+      if (!base || !prebuilt) return;
+      const width = base.source.width || base.source.videoWidth;
+      const height = base.source.height || base.source.videoHeight;
+      draw(contexts[0], canvases[0], base.texture, width, height);
+      draw(contexts[1], canvases[1], prebuilt.texture, width, height);
+      status.textContent = `Showing floor ${index + 1}: ${labels[index]}. Both labels remain selectable after startup.`;
+    }
+
+    labels.forEach((name, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = `${String(i + 1).padStart(2, '0')} ${name}`;
+      button.setAttribute('aria-pressed', 'false');
+      button.addEventListener('click', () => {
+        select(i);
+        furniturePilot.selectFloor(i);
+      });
+      floorButtons.append(button);
+    });
+
+    function createRuntimeSources() {
+      return labels.map((name) => {
+        const source = makeLabel(name);
+        return { source, texture: upload(contexts[0], source) };
+      });
+    }
+
+    async function createPilotSources() {
+      const sources = await Promise.all(labels.map(async (_, i) => {
+        const response = await fetch(`/assets/floor-${i + 1}.png?run=${crypto.randomUUID()}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`Missing prebuilt image: floor ${i + 1}. Build the images first.`);
+        return decodeImage(await response.blob());
+      }));
+      return sources.map((source) => ({ source, texture: upload(contexts[1], source) }));
+    }
+
+    async function decodeImage(blob) {
+      const source = new Image();
+      source.src = URL.createObjectURL(blob);
+      await source.decode();
+      return source;
+    }
+
+    async function buildAssets() {
+      const generated = labels.map((name) => ({ name, data: makeLabel(name).toDataURL('image/png') }));
+      const response = await fetch('/__build-assets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(generated)
+      });
+      if (!response.ok) throw new Error(await response.text());
+      status.textContent = await response.text();
+      await furniturePilot.buildAsset();
+      runtimeTextures.length = 0;
+      runtimeTextures.push(...createRuntimeSources());
+      pilotTextures.length = 0;
+      pilotTextures.push(...await createPilotSources());
+      select(selected);
+    }
+
+    function comparePixels(base, image) {
+      const width = base.width;
+      const height = base.height;
+      const a = document.createElement('canvas');
+      const b = document.createElement('canvas');
+      a.width = b.width = width;
+      a.height = b.height = height;
+      const ac = a.getContext('2d', { willReadFrequently: true });
+      const bc = b.getContext('2d', { willReadFrequently: true });
+      ac.drawImage(base, 0, 0);
+      bc.drawImage(image, 0, 0);
+      const ap = ac.getImageData(0, 0, width, height).data;
+      const bp = bc.getImageData(0, 0, width, height).data;
+      let changedChannels = 0;
+      let maxChannelDelta = 0;
+      for (let i = 0; i < ap.length; i++) {
+        const delta = Math.abs(ap[i] - bp[i]);
+        if (delta) changedChannels++;
+        if (delta > maxChannelDelta) maxChannelDelta = delta;
+      }
+      return { width, height, changedChannels, maxChannelDelta };
+    }
+
+    async function measure() {
+      document.querySelector('#measure').disabled = true;
+      try {
+        status.textContent = 'Measuring both paths…';
+        const assets = await fetch('/__asset-info').then((r) => r.json());
+        if (assets.some((asset) => !asset)) throw new Error('Build the PNG assets before running the comparison.');
+        const encodedBytes = assets.reduce((sum, asset) => sum + asset.bytes, 0);
+        const decodedRgbaBytes = await Promise.all(labels.map(async (_, i) => {
+          const response = await fetch(`/assets/floor-${i + 1}.png?size=${crypto.randomUUID()}`, { cache: 'no-store' });
+          const image = await decodeImage(await response.blob());
+          const size = image.naturalWidth * image.naturalHeight * 4;
+          URL.revokeObjectURL(image.src);
+          return size;
+        })).then((sizes) => sizes.reduce((sum, size) => sum + size, 0));
+
+        const baselineTimes = [];
+        const pilotTimes = [];
+        let lastBaseline;
+        let lastPilot;
+        for (let run = 0; run < 9; run++) {
+          const baselineFirst = run % 2 === 0;
+          const baselineStart = performance.now();
+          const runBaseline = () => {
+            const sources = labels.map((name) => makeLabel(name));
+            const textures = sources.map((source) => upload(contexts[0], source));
+            contexts[0].gl.finish();
+            return { sources, textures };
+          };
+          const runPilot = async () => {
+            const sources = await Promise.all(labels.map(async (_, i) => {
+              const response = await fetch(`/assets/floor-${i + 1}.png?measure=${run}-${crypto.randomUUID()}`, { cache: 'no-store' });
+              if (!response.ok) throw new Error(`Image fetch failed for floor ${i + 1}.`);
+              return decodeImage(await response.blob());
+            }));
+            const textures = sources.map((source) => upload(contexts[1], source));
+            contexts[1].gl.finish();
+            return { sources, textures };
+          };
+          let baseline, pilot;
+          if (baselineFirst) {
+            baseline = runBaseline();
+            const baselineEnd = performance.now();
+            pilot = await runPilot();
+            baselineTimes.push(baselineEnd - baselineStart);
+            pilotTimes.push(performance.now() - baselineEnd);
+          } else {
+            pilot = await runPilot();
+            const pilotEnd = performance.now();
+            baseline = runBaseline();
+            pilotTimes.push(pilotEnd - baselineStart);
+            baselineTimes.push(performance.now() - pilotEnd);
+          }
+          if (lastBaseline) {
+            lastBaseline.textures.forEach((texture) => contexts[0].gl.deleteTexture(texture));
+            lastPilot.sources.forEach((source) => URL.revokeObjectURL(source.src));
+            lastPilot.textures.forEach((texture) => contexts[1].gl.deleteTexture(texture));
+          }
+          lastBaseline = baseline;
+          lastPilot = pilot;
+        }
+
+        runtimeTextures.length = 0;
+        runtimeTextures.push(...lastBaseline.sources.map((source, i) => ({ source, texture: lastBaseline.textures[i] })));
+        pilotTextures.length = 0;
+        pilotTextures.push(...lastPilot.sources.map((source, i) => ({ source, texture: lastPilot.textures[i] })));
+        select(selected);
+
+        const diffs = labels.map((_, i) => comparePixels(lastBaseline.sources[i], lastPilot.sources[i]));
+        const furniture = await furniturePilot.measure();
+        const result = {
+          measuredAt: new Date().toISOString(),
+          browser: navigator.userAgent,
+          viewport: { width: innerWidth, height: innerHeight, devicePixelRatio },
+          asset: {
+            count: assets.length,
+            encodedPngBytes: encodedBytes,
+            decodedRgbaBytes,
+            labels
+          },
+          method: {
+            trials: baselineTimes.length,
+            baseline: 'Canvas measureText/fillText plus six WebGL texture uploads and gl.finish',
+            pilot: 'Six local HTTP fetches, image decode, six WebGL texture uploads and gl.finish',
+            network: 'localhost, no throttling, no-store requests; shaders compiled before timing',
+            texture: 'RGBA8, no color conversion, flipY, trilinear mipmaps, anisotropy capped at 8 where supported',
+            timing: 'Alternating order; per-trial wall-clock duration includes label creation or fetch/decode and texture upload'
+          },
+          timingMs: {
+            baselineMedian: median(baselineTimes),
+            pilotMedian: median(pilotTimes),
+            baselineTrials: baselineTimes,
+            pilotTrials: pilotTimes
+          },
+          pixelDiffs: diffs,
+          furniture
+        };
+        const saved = await fetch('/__results', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(result)
+        });
+        if (!saved.ok) throw new Error(await saved.text());
+        furniturePilot.selectFloor(selected);
+        metrics.textContent = [
+          `9-trial median asset startup: runtime canvas ${result.timingMs.baselineMedian.toFixed(2)} ms; prebuilt PNG ${result.timingMs.pilotMedian.toFixed(2)} ms`,
+          `Prebuilt transfer payload: ${encodedBytes.toLocaleString()} bytes across 6 PNGs`,
+          `Approximate decoded pixel storage: ${decodedRgbaBytes.toLocaleString()} bytes (RGBA; excludes GPU allocation and browser overhead)`,
+          `Label pixel comparison: ${diffs.reduce((sum, item) => sum + item.changedChannels, 0)} channels changed, with a maximum per-channel delta of ${Math.max(...diffs.map((item) => item.maxChannelDelta))}`,
+          `Furniture asset: ${furniture.glbBytes.toLocaleString()} bytes, ${furniture.baselineGeometry.meshCount} meshes and ${furniture.baselineGeometry.vertexCount.toLocaleString()} vertices`,
+          `Furniture startup median: runtime ${furniture.timingMs.runtimeMedian.toFixed(2)} ms; prebuilt ${furniture.timingMs.prebuiltMedian.toFixed(2)} ms`,
+          `Furniture pixel comparison: ${furniture.pixelDifference.changedChannels.toLocaleString()} of ${furniture.pixelDifference.comparedChannels.toLocaleString()} channels changed (max delta ${furniture.pixelDifference.maxChannelDelta})`,
+          `Rendered PNG: ${furniture.renderedImage.assetBytes.toLocaleString()} bytes; ${furniture.renderedImage.width} x ${furniture.renderedImage.height}, fixed at ${furniture.renderedImage.fixedCameraAngleDegrees} degrees; median ${furniture.renderedImage.timingMs.median.toFixed(2)} ms`,
+          `Rendered-image pixel comparison: ${furniture.renderedImage.pixelDifference.changedChannels.toLocaleString()} of ${furniture.renderedImage.pixelDifference.comparedChannels.toLocaleString()} channels changed (max delta ${furniture.renderedImage.pixelDifference.maxChannelDelta})`,
+          `Rendered SVG: ${furniture.renderedSvg.assetBytes.toLocaleString()} bytes; median ${furniture.renderedSvg.timingMs.median.toFixed(2)} ms; pixel delta ${furniture.renderedSvg.pixelDifference.changedChannels.toLocaleString()} channels; left-region object mask ${furniture.renderedSvg.objectMaskDifference.leftChangedPixels} pixels`,
+          'Full per-trial data saved to prototype-assets-pilot/results/benchmark.json.'
+        ].join('\n');
+        status.textContent = 'Comparison complete. Select any floor to verify both labels remain interactive.';
+        document.querySelector('#measure').disabled = false;
+      } catch (error) {
+        status.textContent = error.message;
+        document.querySelector('#measure').disabled = false;
+      }
+    }
+
+    function median(values) {
+      const sorted = [...values].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)];
+    }
+
+    document.querySelector('#build').addEventListener('click', () => buildAssets().catch((error) => { status.textContent = error.message; }));
+    document.querySelector('#measure').addEventListener('click', measure);
+  </script>
+</body>
+</html>

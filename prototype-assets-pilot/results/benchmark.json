@@ -1,0 +1,201 @@
+{
+  "measuredAt": "2026-12-30T08:01:50.493Z",
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "viewport": {
+    "width": 879,
+    "height": 824,
+    "devicePixelRatio": 1.25
+  },
+  "asset": {
+    "count": 6,
+    "encodedPngBytes": 92150,
+    "decodedRgbaBytes": 2057728,
+    "labels": [
+      "Desk",
+      "Selected work",
+      "How I work",
+      "Experience",
+      "Off the clock",
+      "Coffee"
+    ]
+  },
+  "method": {
+    "trials": 9,
+    "baseline": "Canvas measureText/fillText plus six WebGL texture uploads and gl.finish",
+    "pilot": "Six local HTTP fetches, image decode, six WebGL texture uploads and gl.finish",
+    "network": "localhost, no throttling, no-store requests; shaders compiled before timing",
+    "texture": "RGBA8, no color conversion, flipY, trilinear mipmaps, anisotropy capped at 8 where supported",
+    "timing": "Alternating order; per-trial wall-clock duration includes label creation or fetch/decode and texture upload"
+  },
+  "timingMs": {
+    "baselineMedian": 0.8999999910593033,
+    "pilotMedian": 28.5,
+    "baselineTrials": [
+      0.5999999940395355,
+      0.800000011920929,
+      0.4000000059604645,
+      1.5999999940395355,
+      0.7999999970197678,
+      0.8999999910593033,
+      1.1000000089406967,
+      1,
+      0.9000000059604645
+    ],
+    "pilotTrials": [
+      29.400000005960464,
+      31.599999994039536,
+      28.19999998807907,
+      28.5,
+      26,
+      23,
+      29.799999997019768,
+      27.400000005960464,
+      31.700000002980232
+    ]
+  },
+  "pixelDiffs": [
+    {
+      "width": 437,
+      "height": 128,
+      "changedChannels": 32,
+      "maxChannelDelta": 1
+    },
+    {
+      "width": 853,
+      "height": 128,
+      "changedChannels": 64,
+      "maxChannelDelta": 1
+    },
+    {
+      "width": 714,
+      "height": 128,
+      "changedChannels": 41,
+      "maxChannelDelta": 1
+    },
+    {
+      "width": 720,
+      "height": 128,
+      "changedChannels": 65,
+      "maxChannelDelta": 1
+    },
+    {
+      "width": 789,
+      "height": 128,
+      "changedChannels": 70,
+      "maxChannelDelta": 1
+    },
+    {
+      "width": 506,
+      "height": 128,
+      "changedChannels": 42,
+      "maxChannelDelta": 1
+    }
+  ],
+  "furniture": {
+    "assetBytes": 207488,
+    "glbBytes": 207488,
+    "baselineGeometry": {
+      "meshCount": 56,
+      "vertexCount": 3826,
+      "geometryBufferBytes": 145952
+    },
+    "prebuilt": {
+      "meshCount": 56,
+      "vertexCount": 3826,
+      "geometryBufferBytes": 145952
+    },
+    "renderedImage": {
+      "assetBytes": 19623,
+      "width": 720,
+      "height": 360,
+      "fixedCameraAngleDegrees": 120,
+      "timingMs": {
+        "trials": 9,
+        "median": 13.799999997019768,
+        "trialsMs": [
+          18.599999994039536,
+          13.299999997019768,
+          12.700000002980232,
+          13.799999997019768,
+          13.900000005960464,
+          16.799999997019768,
+          11.5,
+          13.099999994039536,
+          18.900000005960464
+        ]
+      },
+      "pixelDifference": {
+        "comparedChannels": 1036800,
+        "changedChannels": 0,
+        "maxChannelDelta": 0
+      },
+      "limitation": "One fixed camera image: no orbit, parallax, dynamic lighting, or 3D occlusion changes."
+    },
+    "renderedSvg": {
+      "assetBytes": 280301,
+      "width": 720,
+      "height": 360,
+      "fixedCameraAngleDegrees": 120,
+      "timingMs": {
+        "trials": 9,
+        "median": 22.299999997019768,
+        "trialsMs": [
+          39.1000000089407,
+          20.899999991059303,
+          20.299999997019768,
+          35.70000000298023,
+          19.200000002980232,
+          21.400000005960464,
+          22.399999991059303,
+          22.299999997019768,
+          43.099999994039536
+        ]
+      },
+      "pixelDifference": {
+        "comparedChannels": 1036800,
+        "changedChannels": 36901,
+        "maxChannelDelta": 165
+      },
+      "objectMaskDifference": {
+        "comparedPixels": 259200,
+        "changedPixels": 1631,
+        "leftChangedPixels": 291
+      },
+      "method": "Two SVGRenderer passes: the floor color is sampled from the fixed WebGL reference, then flat-colored furniture paths are layered above it.",
+      "limitation": "One fixed orthographic view; flat materials approximate lighting and do not preserve camera orbit, dynamic lighting, or shadows."
+    },
+    "timingMs": {
+      "trials": 9,
+      "runtimeMedian": 4.600000008940697,
+      "prebuiltMedian": 13.899999991059303,
+      "runtimeTrials": [
+        6.299999997019768,
+        7.0999999940395355,
+        3.7999999970197678,
+        4.200000002980232,
+        4.600000008940697,
+        3.5999999940395355,
+        6.9000000059604645,
+        6.5999999940395355,
+        4.5
+      ],
+      "prebuiltTrials": [
+        23.900000005960464,
+        12,
+        13.5,
+        14.899999991059303,
+        13.899999991059303,
+        13.5,
+        14.700000002980232,
+        12.600000008940697,
+        30.100000008940697
+      ]
+    },
+    "pixelDifference": {
+      "comparedChannels": 1036800,
+      "changedChannels": 0,
+      "maxChannelDelta": 0
+    },
+    "method": "Runtime builds the room furniture mesh group; GLB fetches/parses one binary asset; PNG and SVG fetch/decode/draw one fixed-view asset each. The SVG uses separate floor and furniture SVGRenderer passes, a WebGL-sampled floor color, and flat furniture materials. Three.js 0.188.0 model paths use the same lights, camera, materials, and forced GPU completion. Model paths are warmed once before nine alternating measured trials; localhost, no throttling."
+  }
+}

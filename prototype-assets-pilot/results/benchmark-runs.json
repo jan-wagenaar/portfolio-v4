@@ -1,0 +1,169 @@
+{
+  "environment": {
+    "browser": "Microsoft Edge 159 on Windows",
+    "viewport": {
+      "width": 879,
+      "height": 824,
+      "devicePixelRatio": 1.25
+    },
+    "network": "localhost, no throttling, no-store requests"
+  },
+  "runs": [
+    {
+      "labelsMedianMs": {
+        "runtimeCanvas": 3.9,
+        "prebuiltPng": 112.5
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 30.4,
+        "prebuiltGltf": 60.7
+      }
+    },
+    {
+      "labelsMedianMs": {
+        "runtimeCanvas": 1.5,
+        "prebuiltPng": 49.1
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 9.1,
+        "prebuiltGltf": 22.4
+      }
+    },
+    {
+      "labelsMedianMs": {
+        "runtimeCanvas": 1.6,
+        "prebuiltPng": 41.4
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 7.5,
+        "prebuiltGltf": 16.2
+      }
+    }
+  ],
+  "trialCountPerMedian": 9,
+  "followUpRuns": [
+    {
+      "labelsMedianMs": {
+        "runtimeCanvas": 1.2,
+        "prebuiltPng": 39.9
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 8.5,
+        "prebuiltGltf": 19.6
+      },
+      "renderedPngMedianMs": 16.9,
+      "renderedSvgMedianMs": 33.3,
+      "svgPixelDifference": {
+        "changedChannels": 706500,
+        "maxChannelDelta": 211
+      }
+    },
+    {
+      "labelsMedianMs": {
+        "runtimeCanvas": 1.9,
+        "prebuiltPng": 49.4
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 13.0,
+        "prebuiltGltf": 26.7
+      },
+      "renderedPngMedianMs": 21.6,
+      "renderedSvgMedianMs": 58.2,
+      "svgPixelDifference": {
+        "changedChannels": 706484,
+        "maxChannelDelta": 219
+      }
+    },
+    {
+      "labelsMedianMs": {
+        "runtimeCanvas": 0.9,
+        "prebuiltPng": 41.2
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 8.5,
+        "prebuiltGltf": 25.6
+      },
+      "renderedPngMedianMs": 19.0,
+      "renderedSvgMedianMs": 38.1,
+      "svgPixelDifference": {
+        "changedChannels": 706484,
+        "maxChannelDelta": 219
+      }
+    },
+    {
+      "measuredAt": "2026-12-30T07:22:03.637Z",
+      "labelsMedianMs": {
+        "runtimeCanvas": 2.8,
+        "prebuiltPng": 62.0
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 20.2,
+        "prebuiltGltf": 35.9
+      },
+      "renderedPngMedianMs": 20.9,
+      "renderedSvgMedianMs": 54.7,
+      "svgPixelDifference": {
+        "changedChannels": 706500,
+        "maxChannelDelta": 211
+      }
+    }
+  ],
+  "followUpSummary": {
+    "medianOfNineTrialRunMediansMs": {
+      "labelsRuntimeCanvas": 1.55,
+      "labelsPrebuiltPng": 45.3,
+      "furnitureRuntimeGeometry": 10.75,
+      "furniturePrebuiltGltf": 26.15,
+      "renderedPng": 19.95,
+      "renderedSvg": 46.4
+    },
+    "assetBytes": {
+      "labelsPngTotal": 92150,
+      "furnitureGltf": 207488,
+      "renderedPng": 19623,
+      "renderedSvg": 293021
+    },
+    "svgPixelDifference": {
+      "comparedChannels": 1036800,
+      "changedChannelsRange": [
+        706484,
+        706500
+      ],
+      "maxChannelDeltaRange": [
+        211,
+        219
+      ]
+    }
+  },
+  "correctedSvgFollowUp": {
+    "trialCountPerRun": 9,
+    "renderedSvgRunMediansMs": [
+      25.9,
+      37.7,
+      34.3,
+      22.3
+    ],
+    "runtimeGeometryRunMediansMs": [
+      7.4,
+      11.1,
+      10.0,
+      4.6
+    ],
+    "medianOfRunMediansMs": {
+      "renderedSvg": 30.1,
+      "runtimeGeometry": 8.7
+    },
+    "assetBytes": 280301,
+    "latestPixelDifference": {
+      "comparedChannels": 1036800,
+      "changedChannels": 36901,
+      "maxChannelDelta": 165
+    },
+    "latestObjectMaskDifference": {
+      "comparedPixels": 259200,
+      "changedPixels": 1631,
+      "leftChangedPixels": 291
+    }
+  },
+  "interpretation": "The original four-run summary is for the initial single-pass SVG. In a separate four-run check after floor calibration, flat material conversion, and floor-first layering, the SVG still took longer than runtime geometry under these local conditions but its visual difference fell substantially and the previously omitted chair became visible. The fixed-view PNG remained pixel-identical. Timing is directional and does not generalize to full-scene startup or other devices."
+}
