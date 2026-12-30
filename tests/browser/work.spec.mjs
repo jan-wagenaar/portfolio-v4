@@ -11,6 +11,8 @@ test("project details open one at a time and can be collapsed by keyboard", asyn
   await first.focus();
   await page.keyboard.press("Enter");
   await expect(firstDetails).toHaveAttribute("open", "");
+  await expect(firstDetails.getByText("Customer demand usually lives in tables.", { exact: false })).toBeVisible();
+  await expect(firstDetails.getByText("Every team asked for its own view.", { exact: false })).toBeVisible();
   await second.click();
   await expect(firstDetails).not.toHaveAttribute("open");
   await expect(secondDetails).toHaveAttribute("open", "");

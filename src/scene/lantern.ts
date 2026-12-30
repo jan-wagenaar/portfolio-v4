@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { Kit } from "./geometry.js";
 import { hiddenMaterial } from "./materials.js";
+import type { SceneMaterials } from "./types";
 
-function pleatedShade(width, depth, folds) {
-  const points = [];
+function pleatedShade(width: number, depth: number, folds: number) {
+  const points: [number, number, number, number][] = [];
   const radius = 0.42;
   for (const [x, z, start] of [
     [1, 1, 0],
@@ -21,10 +22,10 @@ function pleatedShade(width, depth, folds) {
       ]);
     }
   }
-  const positions = [],
-    heights = [],
+  const positions: number[] = [],
+    heights: number[] = [],
     levels = folds * 2;
-  const at = (level, index) => {
+  const at = (level: number, index: number): [number, number, number] => {
     const point = points[index % points.length];
     const r = radius - (level % 2 ? 0.1 : 0);
     return [point[0] + point[2] * r, level / levels, point[1] + point[3] * r];
@@ -49,7 +50,12 @@ function pleatedShade(width, depth, folds) {
   return geometry;
 }
 
-export function createLantern(materials, paper, width, depth) {
+export function createLantern(
+  materials: SceneMaterials,
+  paper: THREE.Material,
+  width: number,
+  depth: number,
+) {
   const group = new THREE.Group();
   const shade = new THREE.Mesh(
     pleatedShade(width - 0.16, depth - 0.16, 15),
@@ -103,7 +109,7 @@ export function createLantern(materials, paper, width, depth) {
     rope.rod([0, 0, side], [0, 60, side], 0.018, "#2a201a", { ao: 1 });
   const ropeMesh = rope.mesh(materials);
   group.add(ropeMesh);
-  function setPose(bottom, height) {
+  function setPose(bottom: number, height: number) {
     shade.position.y = hidden.position.y = bottom;
     shade.scale.y = hidden.scale.y = height;
     hemMesh.position.y = bottom - 0.02;

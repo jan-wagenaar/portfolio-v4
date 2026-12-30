@@ -1,6 +1,13 @@
 // Jan, in metres. Faces +x, up is y, his right is +z. Limbs are two-bone IK.
 import * as THREE from "three";
 import { Kit, V, loft, rng } from "./geometry.js";
+import type { PersonPose, Point3, SceneMaterials } from "./types";
+
+type Point2 = readonly [number, number];
+type Ring = [number, number, number, number, number];
+type Side = "L" | "R";
+type Arm = { up: THREE.Object3D; lo: THREE.Object3D; hand: THREE.Object3D; a: number; b: number };
+type Leg = { up: THREE.Object3D; lo: THREE.Object3D; foot: THREE.Object3D; a: number; b: number };
 
 export const C = {
   skin: "#dfa07b",
@@ -14,11 +21,11 @@ export const C = {
 };
 const Y = V(0, 1, 0);
 
-const seg = (mats, len, parts) => {
+const seg = (mats: SceneMaterials, len: number, parts: readonly (readonly [number, number, number, number, string])[]) => {
   const k = new Kit();
   for (const [a, b, ra, rb, col] of parts) {
     const n = 5,
-      rings = [];
+      rings: Ring[] = [];
     if (a <= 0)
       for (const t of [0.05, 0.5, 0.86])
         rings.push([
@@ -45,9 +52,9 @@ const seg = (mats, len, parts) => {
 };
 
 // Two-sided sheet through paired edge points.
-const sheet = (pairs) => {
-  const pos = [],
-    idx = [];
+const sheet = (pairs: readonly (readonly [Point3, Point3])[]) => {
+  const pos: number[] = [],
+    idx: number[] = [];
   pairs.forEach(([a, b], i) => {
     pos.push(...a, ...b);
     if (i) {
@@ -70,13 +77,13 @@ const sheet = (pairs) => {
 };
 
 // Piecewise curve through [t, v] knots with smooth joins.
-const curve = (knots) => (t) => {
+const curve = (knots: readonly Point2[]) => (t: number) => {
   let i = 1;
   while (i < knots.length - 1 && t > knots[i][0]) i++;
   const [a, va] = knots[i - 1],
     [b, vb] = knots[i],
     u = Math.max(0, Math.min(1, (t - a) / (b - a))),
-    m = (j) => {
+    m = (j: number) => {
       const p = knots[Math.max(0, j - 1)],
         q = knots[Math.min(knots.length - 1, j + 1)];
       return (q[1] - p[1]) / (q[0] - p[0] || 1);
@@ -91,9 +98,9 @@ const curve = (knots) => (t) => {
     (u3 - u2) * h * m(i)
   );
 };
-const bell = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));
+const bell = (v: number, c: number, w: number) => Math.exp(-(((v - c) / w) ** 2));
 const DEG = Math.PI / 180,
-  lerp = (a, b, t) => a + (b - a) * t;
+  lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /* The skull is one sculpted surface: a profile per height, then brow, sockets, nose, cheeks and chin pushed in or out. */
 const front = curve([
@@ -134,7 +141,7 @@ const half = curve([
   [0.13, 0.053],
   [0.148, 0.018],
 ]);
-const relief = (y, z) => {
+const relief = (y: number, z: number) => {
   const s = Math.abs(z);
   const ridge = curve([
       [-0.045, 0],
@@ -156,8 +163,8 @@ const relief = (y, z) => {
     0.003 * bell(y, -0.083, 0.007) * bell(z, 0, 0.026)
   );
 };
-const round = (c) => Math.sign(c) * Math.abs(c) ** (2 / 2.25);
-const skin = (a, y, up = 0) => {
+const round = (c: number) => Math.sign(c) * Math.abs(c) ** (2 / 2.25);
+const skin = (a: number, y: number, up = 0): Point3 => {
   const f = front(y),
     b = back(y),
     c = Math.cos(a),
@@ -168,7 +175,7 @@ const skin = (a, y, up = 0) => {
   return [x + (c > 0 ? relief(y, z) * Math.min(1, c * 2.4) : 0), y, z];
 };
 // Depth of the face at a point, for anything drawn on it.
-const face = (y, z, up = 0) => {
+const face = (y: number, z: number, up = 0): Point3 => {
   const f = front(y),
     b = back(y),
     q = Math.min(1, Math.abs(z) / half(y));
@@ -182,13 +189,13 @@ const face = (y, z, up = 0) => {
   ];
 };
 // Seen from above, whatever recedes slides up the picture; this lowers it again so a face keeps its expression.
-const level = (y, z, up = 0, k = 0.62) =>
+const level = (y: number, z: number, up = 0, k = 0.62) =>
   face(
     y - k * (face(y, 0)[0] - relief(y, 0) - face(y, z)[0] + relief(y, z)),
     z,
     up,
   );
-const grid = (rows, cols, at) => {
+const grid = (rows: number, cols: number, at: (u: number, v: number) => Point3) => {
   const pos = [],
     idx = [];
   for (let j = 0; j <= rows; j++)
@@ -208,7 +215,7 @@ const grid = (rows, cols, at) => {
   return g;
 };
 // A lock of hair: round at the root, flattened and pointed at the tip.
-const lock = (pts, r, flat = 0.62) => {
+const lock = (pts: readonly Point3[], r: number, flat = 0.62) => {
   const c = new THREE.CatmullRomCurve3(pts.map((p) => V(...p))),
     n = 12,
     m = 6,
@@ -243,7 +250,7 @@ const lock = (pts, r, flat = 0.62) => {
   return g;
 };
 
-function buildHead(helmet, brow = 0) {
+function buildHead(helmet = false, brow = 0) {
   const h = new Kit(),
     flat = { edges: 0, ao: 1 };
   h.surf = 3;
@@ -275,7 +282,7 @@ function buildHead(helmet, brow = 0) {
       ...flat,
     });
   }
-  const strip = (n, fn) =>
+  const strip = (n: number, fn: (t: number) => readonly [Point3, Point3]) =>
     sheet(Array.from({ length: n + 1 }, (_, i) => fn(i / n)));
   // Eyes, slightly narrowed by the smile, under straight low brows.
   h.surf = 0;
@@ -283,8 +290,8 @@ function buildHead(helmet, brow = 0) {
     const cy = 0.0135,
       cz = 0.0325 * s,
       w = 0.0152,
-      top = (u) => cy + 0.0088 * (1 - u * u) ** 0.7,
-      low = (u) => cy - 0.0058 * (1 - u * u) ** 0.9;
+      top = (u: number) => cy + 0.0088 * (1 - u * u) ** 0.7,
+      low = (u: number) => cy - 0.0058 * (1 - u * u) ** 0.9;
     h.add(
       strip(14, (t) => {
         const u = t * 2 - 1;
@@ -296,7 +303,7 @@ function buildHead(helmet, brow = 0) {
       "#f3e9da",
       { ...flat, glow: 0.42 },
     );
-    const disc = (r, up, col, glow) =>
+    const disc = (r: number, up: number, col: string, glow: number) =>
       h.add(
         strip(12, (t) => {
           const u = t * 2 - 1,
@@ -338,7 +345,7 @@ function buildHead(helmet, brow = 0) {
   // A real smile: upper teeth, a fuller lower lip and corners that turn up.
   const my = -0.0625,
     mw = 0.0285,
-    bend = (u) => 0.0072 * u * u;
+    bend = (u: number) => 0.0072 * u * u;
   h.add(
     strip(16, (t) => {
       const u = t * 2 - 1;
@@ -361,7 +368,7 @@ function buildHead(helmet, brow = 0) {
     "#fff4e2",
     { ...flat, glow: 0.7 },
   );
-  const lip = (dy, r, col, ext) => {
+  const lip = (dy: number, r: number, col: string, ext: number) => {
     const p = [];
     for (let i = 0; i <= 12; i++) {
       const u = (i / 6 - 1) * ext;
@@ -388,7 +395,7 @@ function buildHead(helmet, brow = 0) {
     [150, -0.05],
     [180, -0.052],
   ]);
-  const shell = (from, to, col, up) =>
+  const shell = (from: number, to: number, col: string, up: number) =>
     h.add(
       grid(22, 80, (u, v) => {
         const a = (u - 0.5) * 360,
@@ -409,7 +416,7 @@ function buildHead(helmet, brow = 0) {
   // Tousled top, combed forward and across, with a few loose ends on the forehead.
   const r = rng(77),
     tones = ["#2a1c15", "#38271d", "#47311f", "#5d412c"];
-  const crown = (x, z, up = 0) => {
+  const crown = (x: number, z: number, up = 0): Point3 => {
     const q = Math.min(1, ((x + 0.004) / 0.099) ** 2 + (z / 0.081) ** 2);
     return [
       x,
@@ -528,23 +535,23 @@ const YOKE = [
 const [yokeX, yokeD, yokeW] = [1, 2, 3].map((i) =>
   curve(YOKE.map((r) => [r[0], r[i]])),
 );
-const yoke = (a, y) =>
+const yoke = (a: number, y: number) =>
   V(yokeX(y) + pow(Math.cos(a)) * yokeD(y), y, pow(Math.sin(a)) * yokeW(y));
-const pow = (v) => Math.sign(v) * Math.abs(v) ** (1 / 1.2);
-const onShirt = (a, y, up) => {
+const pow = (v: number) => Math.sign(v) * Math.abs(v) ** (1 / 1.2);
+const onShirt = (a: number, y: number, up: number): Point3 => {
   const p = yoke(a, y),
     n = yoke(a, y + 0.003)
       .sub(p)
       .cross(yoke(a + 0.02, y).sub(yoke(a - 0.02, y)))
       .normalize();
-  return p.addScaledVector(n, up).toArray();
+  return p.addScaledVector(n, up).toArray() as [number, number, number];
 };
-const angle = (y, z) =>
+const angle = (y: number, z: number) =>
   Math.sign(z) * Math.asin(Math.min(1, (Math.abs(z) / yokeW(y)) ** 1.2));
-const cloth = (rows, cols, at) => {
+const cloth = (rows: number, cols: number, at: (u: number, v: number) => Point3) => {
   const g = grid(rows, cols, at),
     p = g.attributes.position.array,
-    i = [...g.index.array],
+    i = [...g.index!.array],
     n = p.length / 3,
     back = [];
   for (let k = 0; k < i.length; k += 3)
@@ -575,7 +582,7 @@ function buildTorso() {
         [0, 0.0, 0, 0.127, 0.178],
         [0, 0.03, 0, 0.128, 0.178],
         [0.003, 0.12, 0, 0.116, 0.165],
-        ...YOKE.slice(0, 5).map(([y, x, d, w]) => [x, y, 0, d, w]),
+        ...YOKE.slice(0, 5).map(([y, x, d, w]): Ring => [x, y, 0, d, w]),
         [-0.026, 0.562, 0, 0.034, 0.06],
       ],
       26,
@@ -630,7 +637,7 @@ function buildTorso() {
     );
     // Collar: a fold that stands just off the neck and a leaf that falls from it onto the shoulder, with a short point in front.
     const q = [0, 0.1, 0.2, 0.32, 0.46, 0.72, 1],
-      k = (v) => curve(q.map((x, i) => [x, v[i]]));
+      k = (v: number[]) => curve(q.map((x, i) => [x, v[i]]));
     const aF = k([8, 15, 36, 60, 84, 131, 180]),
       yF = k([0.505, 0.531, 0.556, 0.576, 0.589, 0.603, 0.607]),
       aE = k([23.5, 35, 50, 69, 90, 133, 180]),
@@ -697,7 +704,7 @@ function buildNeck() {
 
 /* Open hands. Fingers run along +y from the wrist and curl towards the palm (+x); the thumb sits at -z on the right hand, +z on the left.
    f: bend of the three joints per finger, index first. th: the thumb's path, or null when a scene brings its own. */
-const HANDS = {
+const HANDS: Record<string, { f: number[][]; th: Point3[] | null }> = {
   relax: {
     f: [
       [0.14, 0.36, 0.52],
@@ -808,7 +815,7 @@ const HANDS = {
     ],
   },
 };
-export function openHand(name, s) {
+export function openHand(name: string, s: number) {
   const k = new Kit(),
     { f, th } = HANDS[name],
     flat = { edges: 0, ao: 1 };
@@ -839,7 +846,7 @@ export function openHand(name, s) {
     let x = 0,
       y = [0.086, 0.09, 0.087, 0.08][i],
       run = 0;
-    const p = [
+    const p: Point3[] = [
       [0, y - 0.025, s * z0 * 0.96],
       [0, y, s * z0],
     ];
@@ -851,7 +858,7 @@ export function openHand(name, s) {
       p.push([x, y, s * z0 * (1 + 1.6 * run * Math.max(0, Math.cos(a)))]);
     });
     k.tube(p, r, C.skin, { ao: 1, steps: 20, sides: 8 });
-    k.ball(r, ...p.at(-1), C.skin, { ao: 1 });
+    k.ball(r, ...p[p.length - 1], C.skin, { ao: 1 });
   });
   if (th)
     thumb(
@@ -860,14 +867,14 @@ export function openHand(name, s) {
     );
   return k;
 }
-export const thumb = (k, pts) => {
+export const thumb = (k: Kit, pts: readonly Point3[]) => {
   k.surf = 3;
   k.tube(pts, 0.0116, C.skin, { ao: 1, steps: 18, sides: 8 });
-  return k.ball(0.0116, ...pts.at(-1), C.skin, { ao: 1 });
+  return k.ball(0.0116, ...pts[pts.length - 1], C.skin, { ao: 1 });
 };
-export const GRIP = { y: 0.088, x: (r) => r + 0.014 };
+export const GRIP = { y: 0.088, x: (r: number) => r + 0.014 };
 // A hand closed around something of radius r. The object's axis runs along the hand's own z.
-function closedHand(r) {
+function closedHand(r: number) {
   const k = new Kit(),
     cx = GRIP.x(r),
     cy = GRIP.y;
@@ -886,37 +893,49 @@ function closedHand(r) {
     C.skin,
     { edges: 0, ao: 1 },
   );
-  const round = (a, up) => [
+  const round = (a: number, up: number): [number, number] => [
     cx - Math.cos(a) * (r + up),
     cy + Math.sin(a) * (r + up),
   ];
   [-0.031, -0.0105, 0.0105, 0.031].forEach((z, i) => {
     const end = [2.5, 2.75, 2.7, 2.45][i] * (r > 0.04 ? 0.82 : 1),
-      p = [];
+      p: Point3[] = [];
     for (let q = 0; q <= 5; q++) {
       const [x, y] = round(0.1 + (end - 0.1) * (q / 5), 0.009);
       p.push([x, y, z * (1 - 0.12 * (q / 5))]);
     }
     k.tube(p, 0.0108, C.skin, { ao: 1, steps: 22, sides: 8 });
-    k.ball(0.0108, ...p.at(-1), C.skin, { ao: 1 });
+    k.ball(0.0108, ...p[p.length - 1], C.skin, { ao: 1 });
   });
-  const th = [
+  const th: Point3[] = [
     [0.004, 0.02, -0.024],
     [...round(-0.75, 0.011), -0.041],
     [...round(-1.5, 0.01), -0.036],
     [...round(-2.05, 0.009), -0.028],
   ];
   k.tube(th, 0.0125, C.skin, { ao: 1, steps: 18, sides: 8 });
-  k.ball(0.0125, ...th.at(-1), C.skin, { ao: 1 });
+  k.ball(0.0125, ...th[th.length - 1], C.skin, { ao: 1 });
   return k;
 }
 
 // Six of him on the page, one sculpture.
-const once = {},
-  reuse = (key, make) => (once[key] ||= make());
+const once: Record<string, Kit> = {},
+  reuse = (key: string, make: () => Kit) => (once[key] ||= make());
 
 export class Jan {
-  constructor(mats, pose) {
+  g: THREE.Group;
+  pose: PersonPose;
+  torso: THREE.Group;
+  head: THREE.Group;
+  neck: THREE.Group;
+  arm: Record<Side, Arm>;
+  leg: Record<Side, Leg>;
+  targets: Record<"hL" | "hR" | "fL" | "fR", THREE.Vector3>;
+  handDir: Record<Side, THREE.Vector3 | undefined>;
+  palm: Record<Side, THREE.Vector3 | undefined>;
+  footPitch: Record<Side, number>;
+
+  constructor(mats: SceneMaterials, pose: PersonPose) {
     this.g = new THREE.Group();
     this.pose = pose;
     const { lean = 0, head = [0, 0, 0], twist = 0 } = pose;
@@ -944,9 +963,9 @@ export class Jan {
     this.torso.add(this.head);
     this.g.add(this.torso);
 
-    this.arm = {};
-    this.leg = {};
-    for (const s of ["L", "R"]) {
+    this.arm = {} as Record<Side, Arm>;
+    this.leg = {} as Record<Side, Leg>;
+    for (const s of ["L", "R"] as const) {
       const up = seg(mats, 0.3, [
         [0, 0.6, 0.053, 0.056, C.shirt],
         [0.52, 0.64, 0.0585, 0.0585, C.trim],
@@ -969,8 +988,8 @@ export class Jan {
         });
         lo.add(w.mesh(mats));
       }
-      const grip = pose["grip" + s],
-        kind = pose["hand" + s] || "relax",
+      const grip = pose[`grip${s}`],
+        kind = pose[`hand${s}`] || "relax",
         hand = reuse(grip ? `grip ${grip}` : `${kind} ${s}`, () =>
           grip ? closedHand(grip) : openHand(kind, s === "R" ? 1 : -1),
         ).mesh(mats);
@@ -1022,11 +1041,11 @@ export class Jan {
     this.footPitch = { L: pose.pL || 0, R: pose.pR || 0 };
     this.solve();
   }
-  static place(m, a, b) {
+  static place(m: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3) {
     m.position.copy(a);
     m.quaternion.setFromUnitVectors(Y, b.clone().sub(a).normalize());
   }
-  static ik(S, T, a, b, pole) {
+  static ik(S: THREE.Vector3, T: THREE.Vector3, a: number, b: number, pole: THREE.Vector3) {
     const d = T.clone().sub(S),
       l = Math.min(d.length(), (a + b) * 0.999);
     d.normalize();
@@ -1054,25 +1073,26 @@ export class Jan {
     for (const [s, z] of [
       ["L", -1],
       ["R", 1],
-    ]) {
+    ] as const) {
       const A = this.arm[s],
         S = V(0, 0.43, z * 0.172).applyMatrix4(M);
       const [E, W] = Jan.ik(
         S,
-        this.targets["h" + s],
+        this.targets[`h${s}`],
         A.a,
         A.b,
-        V(...(p["e" + s] || [-0.5, -1, z * 0.55])),
+        V(...(p[`e${s}`] || [-0.5, -1, z * 0.55])),
       );
       Jan.place(A.up, S, E);
       Jan.place(A.lo, E, W);
       const dir = this.handDir[s] || W.clone().sub(E).normalize();
       A.hand.position.copy(W);
       dir.normalize();
-      const x = this.palm[s]
-          ? this.palm[s]
+      const palm = this.palm[s];
+      const x = palm
+          ? palm
               .clone()
-              .addScaledVector(dir, -dir.dot(this.palm[s]))
+              .addScaledVector(dir, -dir.dot(palm))
               .normalize()
           : V(0, 0, 0)
               .crossVectors(dir, V(0, 0, 1).applyAxisAngle(Y, yaw))
@@ -1085,17 +1105,17 @@ export class Jan {
         H = V(0, -0.03, z * 0.09).applyMatrix4(M);
       const [K, F] = Jan.ik(
         H,
-        this.targets["f" + s],
+        this.targets[`f${s}`],
         L.a,
         L.b,
-        V(...(p["k" + s] || [1, 0.25, z * 0.12])),
+        V(...(p[`k${s}`] || [1, 0.25, z * 0.12])),
       );
       Jan.place(L.up, H, K);
       Jan.place(L.lo, K, F);
       L.foot.position.copy(F);
       L.foot.rotation.set(
         0,
-        (p["y" + s] || 0) + yaw * 0.6,
+        (p[`y${s}`] || 0) + yaw * 0.6,
         this.footPitch[s],
         "YXZ",
       );

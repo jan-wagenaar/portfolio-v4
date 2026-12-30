@@ -1,7 +1,8 @@
 // Each floor: palette, light, and what stands in it. Units: a person is about 2.45 tall.
 import * as THREE from "three";
 import { Kit, loft, ribbon, rng } from "./geometry.js";
-import { Jan } from "./person.js";
+import { HUMAN, janAt } from "./personPlacement";
+import type { SceneMaterials } from "./types";
 export const D = 8.5,
   SLAB = 0.9,
   H = 19.8,
@@ -9,7 +10,6 @@ export const D = 8.5,
   LZ = 0,
   TX = 2.6,
   TZ = 2.5,
-  HUMAN = 1.35,
   WIDE = 30;
 const butter = "#f2bd5c",
   bone = "#efe6d2",
@@ -20,7 +20,7 @@ const butter = "#f2bd5c",
   brass = "#c79a4a";
 
 // Single-stroke numerals. u runs right along the wall, v is height; the last point always reaches the floor.
-const num = (b, t, w) => {
+const num = (b: number, t: number, w: number): Record<number, [number, number][][]> => {
   const m = (b + t) / 2;
   return {
     5: [
@@ -105,14 +105,14 @@ export const DESK = {
   pane: [1.9, 0.62],
   pools: [[1.4, 5.2, -6.4, 3, 0.55]],
 };
-export function shell(f) {
+export function shell(f: { n: number; floor: string; wall: string; stripe: string }) {
   const k = new Kit(),
     leaves = [];
   const x0 = LX - TX / 2,
     x1 = LX + TX / 2,
     z0 = LZ - TZ / 2,
     z1 = LZ + TZ / 2;
-  const plane = (ax, az, bx, bz) => {
+  const plane = (ax: number, az: number, bx: number, bz: number) => {
     const nx = Math.ceil((bx - ax) / 1.5),
       nz = Math.ceil((bz - az) / 3);
     k.add(
@@ -183,10 +183,10 @@ export function shell(f) {
       { edges: 0, ao: 0.96 },
     ),
   );
-  const tail = strokes.at(-1).at(-1)[0],
+  const tail = strokes[strokes.length - 1][strokes[strokes.length - 1].length - 1][0],
     zt = zL - tail;
   const mx = 1.35,
-    path =
+    path: [number, number][] =
       Math.abs(zt) < 0.3
         ? [
             [0, zt],
@@ -214,7 +214,7 @@ export function shell(f) {
 }
 
 // Wall clock. Returns its hands (hour, minute, second), which main.js keeps on Amsterdam time.
-export function clock(k, mats, z = -3.35, y = 3.5) {
+export function clock(k: Kit, mats: SceneMaterials, z = -3.35, y = 3.5): [THREE.Mesh, THREE.Mesh, THREE.Mesh] {
   const R = 0.42,
     flat = { rz: Math.PI / 2, y, z };
   k.add(new THREE.CylinderGeometry(R, R, 0.1, 44), ink, {
@@ -243,7 +243,7 @@ export function clock(k, mats, z = -3.35, y = 3.5) {
       { rx: -a, edges: 0, ao: 1 },
     );
   }
-  const hand = (len, w, x, col, back = 0.05) => {
+  const hand = (len: number, w: number, x: number, col: string, back = 0.05) => {
     const h = new Kit();
     h.box(0.008, len + back, w, 0, -back, 0, col, { edges: 0, ao: 1 });
     if (col !== ink)
@@ -266,7 +266,7 @@ export function clock(k, mats, z = -3.35, y = 3.5) {
 }
 
 /* ---------- shared furniture ---------- */
-export function plant(k, x, z, s = 1, pot = "#b9553a", leaf = "#4c7a4b", seed = 3) {
+export function plant(k: Kit, x: number, z: number, s = 1, pot = "#b9553a", leaf = "#4c7a4b", seed = 3) {
   const r = rng(seed);
   k.lathe(
     [
@@ -321,7 +321,7 @@ export function plant(k, x, z, s = 1, pot = "#b9553a", leaf = "#4c7a4b", seed = 
     k.add(g, i % 3 ? leaf : "#6f9a57", { x, y: 0.4 * s, z, ry: a, edges: 0 });
   }
 }
-export function cup(k, x, y, z, s = 1, col = bone, coffee = true, saucer = true) {
+export function cup(k: Kit, x: number, y: number, z: number, s = 1, col = bone, coffee = true, saucer = true) {
   if (saucer)
     k.lathe(
       [
@@ -378,13 +378,13 @@ export function cup(k, x, y, z, s = 1, col = bone, coffee = true, saucer = true)
   );
 }
 // Now and then he looks up at you: 0 busy, 1 looking.
-const look = (t, T, at = 0.6) => {
+const look = (t: number, T: number, at = 0.6) => {
   const c = (t / T) % 1,
     s = THREE.MathUtils.smoothstep;
   return s(c, at, at + 0.05) * (1 - s(c, at + 0.3, at + 0.35));
 };
 // An easy chair built to his measure: seat 40 cm high and 56 wide, back just under the shoulders.
-export function lounge(k, x, z, ry, col, book) {
+export function lounge(k: Kit, x: number, z: number, ry: number, col: string, book?: string) {
   k.at(x, 0, z, ry, () => {
     k.m.multiply(new THREE.Matrix4().makeScale(HUMAN, HUMAN, HUMAN));
     k.soft(0.57, 0.11, 0.55, 0.045, 0.02, 0.29, 0, col, { rz: 0.09 });
@@ -420,16 +420,9 @@ export function lounge(k, x, z, ry, col, book) {
       k.box(0.21, 0.025, 0.15, 0.06, 0.405, 0.05, book, { ry: 0.4, rz: 0.09 });
   });
 }
-export const janAt = (mats, x, z, ry, pose) => {
-  const j = new Jan(mats, pose);
-  j.g.scale.setScalar(HUMAN);
-  j.g.position.set(x, 0, z);
-  j.g.rotation.y = ry;
-  return j;
-};
 
 /* ---------- floor 5: desk ---------- */
-function tileDesk(g, mats) {
+function tileDesk(g: THREE.Group, mats: SceneMaterials) {
   const k = new Kit();
   // Desk
   k.box(1.02, 0.06, 2.1, 0.58, 0.98, 0.02, wood);
@@ -564,7 +557,7 @@ function tileDesk(g, mats) {
     fR: [0.3, 0.085, 0.16],
   });
   g.add(j.g);
-  return (t, live) => {
+  return (t: number, live: boolean) => {
     const v = live ? look(t, 11, 0.52) : 0,
       burst = live ? Math.max(0, Math.sin(t * 0.9) + 0.65) : 0,
       b = Math.min(1, burst) * (1 - v);
@@ -585,7 +578,7 @@ function tileDesk(g, mats) {
     j.solve();
   };
 }
-function roomDesk(k) {
+function roomDesk(k: Kit) {
   // Low sideboard with books and a lamp
   k.box(0.9, 0.78, 3.0, 0.62, 0.2, -6.5, wood);
   for (const z of [-7.5, -6.5, -5.5])

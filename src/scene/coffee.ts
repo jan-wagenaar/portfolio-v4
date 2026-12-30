@@ -1,22 +1,16 @@
 import * as THREE from "three";
 import { Kit, V, loft, rng } from "./geometry.js";
-import { GRIP, Jan } from "./person.js";
-import { D, HUMAN, SLAB, WIDE, cup, lounge } from "./desk.js";
+import { GRIP } from "./person.js";
+import { janAt } from "./personPlacement";
+import { D, SLAB, WIDE, cup, lounge } from "./desk.js";
+import type { SceneMaterials } from "./types";
 
 const bone = "#efe6d2",
   ink = "#1d1719",
   steel = "#aeb0aa",
   wood = "#b57a45",
   brass = "#c79a4a";
-const janAt = (mats, x, z, ry, pose) => {
-  const jan = new Jan(mats, pose);
-  jan.g.scale.setScalar(HUMAN);
-  jan.g.position.set(x, 0, z);
-  jan.g.rotation.y = ry;
-  return jan;
-};
-
-export function tileCoffee(g, mats) {
+export function tileCoffee(g: THREE.Group, mats: SceneMaterials) {
   const k = new Kit(),
     tx = 0.55,
     tz = -0.5,
@@ -76,7 +70,7 @@ export function tileCoffee(g, mats) {
   g.add(j.g);
   j.g.updateMatrixWorld(true);
   j.targets.hL.copy(j.g.worldToLocal(V(tx - 0.42, th + 0.085, tz + 0.18)));
-  return (t) => {
+  return (t: number) => {
     const c = (t * 0.1) % 1,
       s =
         THREE.MathUtils.smoothstep(c, 0.5, 0.64) * (1 - THREE.MathUtils.smoothstep(c, 0.78, 0.94));
@@ -87,7 +81,7 @@ export function tileCoffee(g, mats) {
   };
 }
 // Gaggia Classic: steel head with cut corners, three rockers, the steam knob on its right side.
-function gaggia(k) {
+function gaggia(k: Kit) {
   const s = "#c3c5c0",
     dark = "#26282b",
     chrome = "#dfe1dd",
@@ -192,7 +186,7 @@ function gaggia(k) {
   k.cyl(0.055, 0.06, 0.085, -0.08, 0.866, -0.06, bone);
 }
 // Eureka Mignon: slim body, a slanted chrome head with the display, a fork and a clear square hopper.
-function mignon(k) {
+function mignon(k: Kit) {
   const b = "#212226",
     chrome = "#d5d8d6",
     flat = { edges: 0 },
@@ -249,8 +243,8 @@ function mignon(k) {
   // Beans below, clear plastic above them: only its edges are drawn.
   k.box(0.17, 0.025, 0.17, -0.06, 0.552, 0, ink, flat);
   k.cyl(0.05, 0.05, 0.03, -0.06, 0.577, 0, chrome, flat);
-  const sq = (y, r) => [-0.06, y, 0, r, r * 0.96],
-    ring = (y, r, t) => {
+  const sq = (y: number, r: number): [number, number, number, number, number] => [-0.06, y, 0, r, r * 0.96],
+    ring = (y: number, r: number, t: number) => {
       for (const s of [-1, 1]) {
         k.box(t, t, r * 1.92, -0.06 + s * r, y, 0, "#dfe8ea", flat);
         k.box(r * 2, t, t, -0.06, y, s * r * 0.96, "#dfe8ea", flat);
@@ -282,7 +276,7 @@ function mignon(k) {
     });
   }
 }
-export function roomCoffee(k) {
+export function roomCoffee(k: Kit) {
   // Bar with the Gaggia and the grinder
   const bx = 3.9,
     bz = 5.3;

@@ -1,17 +1,18 @@
 import * as THREE from "three";
 import { Kit, loft, rng } from "./geometry.js";
-import { janAt, D } from "./desk.js";
+import { D } from "./desk.js";
+import { HUMAN, janAt } from "./personPlacement";
+import type { Point3, SceneMaterials } from "./types";
 
-const HUMAN = 1.35,
-  bone = "#efe6d2",
+const bone = "#efe6d2",
   ink = "#1d1719",
   steel = "#aeb0aa",
   wood = "#b57a45",
   brass = "#c79a4a";
 
-function bike(k) {
+function bike(k: Kit) {
   const S = HUMAN,
-    P = (x, y, z = 0) => [x * S, y * S, z * S],
+    P = (x: number, y: number, z = 0): Point3 => [x * S, y * S, z * S],
     sil = "#c9ccc8",
     r = 0.026;
   const BB = P(-0.02, 0.28),
@@ -66,7 +67,7 @@ function bike(k) {
   );
   k.soft(0.3, 0.05, 0.16, 0.02, 0.57 * S, 0, 0, "#4a3140");
 }
-function wheel(mats) {
+function wheel(mats: SceneMaterials) {
   const k = new Kit(),
     R = 0.335 * HUMAN;
   k.add(new THREE.TorusGeometry(R, 0.036, 9, 44), ink, { edges: 0, ao: 1 });
@@ -96,7 +97,7 @@ function wheel(mats) {
   );
   return k.mesh(mats);
 }
-function tileOff(g, mats) {
+function tileOff(g: THREE.Group, mats: SceneMaterials) {
   const k = new Kit();
   bike(k);
   g.add(k.mesh(mats));
@@ -129,16 +130,17 @@ function tileOff(g, mats) {
   const cr = ck.mesh(mats);
   cr.position.set(-0.02 * HUMAN, 0.28 * HUMAN, 0);
   g.add(cr);
-  const pedal = {};
+  const pedal = new Map<"L" | "R", THREE.Object3D>();
   for (const [s, q] of [
     ["R", 1],
     ["L", -1],
-  ]) {
+  ] as const) {
     const p = new Kit();
     p.box(0.13, 0.026, 0.12, 0, -0.013, q * 0.19, ink, { edges: 0, ao: 1 });
     p.rod([0, 0, q * 0.12], [0, 0, q * 0.25], 0.012, steel, { ao: 1 });
-    pedal[s] = p.mesh(mats);
-    g.add(pedal[s]);
+    const mesh = p.mesh(mats);
+    pedal.set(s, mesh);
+    g.add(mesh);
   }
   const j = janAt(mats, 0, 0, 0, {
     helmet: true,
@@ -190,8 +192,8 @@ function tileOff(g, mats) {
   }); // keeps the front tyre inside the lantern
   let a = 0,
     v = 0,
-    previousTime;
-  return (t, live, dt) => {
+    previousTime: number | undefined;
+  return (t: number, live: boolean, dt: number) => {
     const elapsed =
       previousTime === undefined
         ? 0
@@ -205,7 +207,7 @@ function tileOff(g, mats) {
     for (const [s, q] of [
       ["R", 1],
       ["L", -1],
-    ]) {
+    ] as const) {
       const px = -0.02 + Math.sin(a) * 0.17 * q,
         py = 0.28 + Math.cos(a) * 0.17 * q,
         f = -0.12 - 0.16 * Math.sin(a) * q,
@@ -213,16 +215,16 @@ function tileOff(g, mats) {
         n = Math.sin(f),
         x = -0.07,
         y = 0.084;
-      j.targets["f" + s].set(px + x * c - y * n, py + x * n + y * c, q * 0.138);
+      j.targets[`f${s}`].set(px + x * c - y * n, py + x * n + y * c, q * 0.138);
       j.footPitch[s] = f;
-      pedal[s].position.set(px * HUMAN - 0.075, py * HUMAN, 0);
-      pedal[s].rotation.z = f;
+      pedal.get(s)!.position.set(px * HUMAN - 0.075, py * HUMAN, 0);
+      pedal.get(s)!.rotation.z = f;
     }
     j.torso.rotation.x = 0.03 * Math.sin(a);
     j.solve();
   };
 }
-const dune = (x, z) => {
+const dune = (x: number, z: number) => {
   const s = THREE.MathUtils.smoothstep,
     u = (z - 1.9 - 0.35 * Math.sin(x * 1.3)) / 2.9,
     v = (x - 1.6 - 0.3 * Math.sin(z * 0.9)) / 1.8,
@@ -243,7 +245,7 @@ const dune = (x, z) => {
     path,
   ];
 };
-function roomOff(k) {
+function roomOff(k: Kit) {
   // Dunes have come indoors, with a gravel track running to the lift
   const nx = 70,
     nz = 130,
@@ -301,7 +303,7 @@ function roomOff(k) {
   cg.computeVertexNormals();
   k.add(cg, "#8f5540", { edges: 0, ao: 1 });
   // Marram grass
-  const blade = (x, y, z, a, len, bend, col2) => {
+  const blade = (x: number, y: number, z: number, a: number, len: number, bend: number, col2: string) => {
     const L = 5,
       p = [],
       ix = [],
@@ -348,7 +350,7 @@ function roomOff(k) {
   // Bench, running shoes, towel and goggles on hooks
   k.box(0.7, 0.08, 3.0, 0.7, 0.62, -5.2, wood);
   for (const z of [-6.4, -4.0]) k.box(0.56, 0.62, 0.08, 0.7, 0, z, "#8f5a31");
-  const shoe = (x, y, z, ry, c1) =>
+  const shoe = (x: number, y: number, z: number, ry: number, c1: string) =>
     k.at(x, y, z, ry, () => {
       k.add(
         loft(

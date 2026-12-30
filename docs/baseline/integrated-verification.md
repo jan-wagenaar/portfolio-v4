@@ -54,8 +54,9 @@ blocked; this is not a cold-network transfer budget measurement.
 
 The primary direct tools are Astro, Three.js, TypeScript, Vitest and Playwright;
 ESBuild is not a direct dependency or script. A source search found no common
-analytics integration. The site uses native links, disclosure elements, CSS and
-browser APIs alongside the Three.js scene. Their cross-browser and
+analytics integration; the permitted Google Fonts stylesheet makes external
+requests when available. The site uses native links, disclosure elements, CSS
+and browser APIs alongside the Three.js scene. Their cross-browser and
 assistive-technology behavior remains subject to the checks below.
 
 ## Agreed budgets — verification pending
@@ -71,15 +72,24 @@ profiles still need to be identified, and unmeasured targets remain unverified.
 
 ## Review gates
 
-- On this integration tip, the supplied earlier root production-preview run passed
+- At `d07ef5f`, the supplied earlier root production-preview run passed
   42 of 45 browser tests; the three timeouts passed individually with a larger
-  timeout. This is not a clean full-suite pass. Unit tests passed 6 of 6 and the
-  root production build passed in this verification session.
+  timeout. This was not a clean headless full-suite pass. After the test correction,
+  the root production-preview suite passed 45 of 45 in headed Chromium. Unit tests
+  passed 6 of 6 and the root production build passed in this verification session.
 - The project-subpath production build passed. A headed Chromium suite passed
   43 of 45 tests; both failures assumed the browser's outer viewport excluded the
   15 px scrollbar. After changing the assertions to use the content viewport,
   both cases passed separately in headed and headless Chromium, and the complete
   headed suite passed 45 of 45 on rerun.
+- After merging floor-menu commit `f708e5f`, the root build and all six unit tests
+  passed. Its menu suite passed 9 of 9 headless and 7 of 9 headed: two mobile
+  geometry assertions expected a 390 px content viewport despite the 15 px Windows
+  scrollbar. The subpath build passed, along with 9 of 9 headless menu checks and
+  11 of 11 headed lift checks. After the assertions were corrected in `22fe1a0`,
+  all 9 menu checks passed on the subpath in both headed and headless Chromium.
+  The complete headed subpath suite then passed 54 of 54 on that revision; a
+  complete root or headless suite on it has not been run.
 - An axe-core 4.14.1 WCAG-tagged scan of all six fragments in headless Chromium
   with WebGL unavailable and reduced motion found no automated violations. It
   reported 44 color-contrast items requiring manual review; the same full document
@@ -89,23 +99,23 @@ profiles still need to be identified, and unmeasured targets remain unverified.
   prototype under matched font and device conditions; the owner must review the
   result. Earlier captures used a fallback font for the rebuild and the prototype's
   bundled font, so text wrapping differs. Desk stills show broadly similar scene
-  composition but different wrapping; the owner reported a floor-menu difference,
-  which is being handled separately. Desktop and mobile integrated intro-and-ride
-  recordings were captured locally, but the available reference recordings cover
-  the intro under different rendering conditions, not a matched ride. Motion
-  fidelity and the other floors therefore remain unverified.
+  composition but different wrapping; the owner reported a floor-menu difference.
+  A separate fix has since been integrated but awaits owner review. Desktop and
+  mobile integrated intro-and-ride recordings were captured locally, but the
+  available reference recordings cover the intro under different rendering
+  conditions, not a matched ride. Motion fidelity and the other floors therefore
+  remain unverified.
 - Test current Chrome, Edge, Firefox and Safari on representative desktop and
   physical mobile devices. Chromium CSS mobile emulation is not a substitute.
 - Complete live-scene automated accessibility checks and manual keyboard and
   screen-reader review, including contrast, focus visibility, states, announcements
   and reduced motion. Existing browser tests exercise some of these but cannot
   establish WCAG 2.2 AA.
-- Check the entire visitor journey, fallbacks and project-subpath build on the final
-  integration revision. Record actual test outcomes rather than treating workflow
-  configuration as proof of a successful CI run. The integration workflow declares
-  main pushes and pull requests, but the authorized GitHub API reported zero
-  registered workflows and zero runs on 30 December 2026; actual CI execution is
-  not yet verified.
+- Confirm the root and headless full suites on the final integration revision.
+  Do not treat workflow configuration as proof of a successful CI run. The integration
+  workflow declares main pushes and pull requests, but the authorized GitHub API
+  reported zero registered workflows and zero runs on 30 December 2026; actual CI
+  execution is not yet verified.
 - Owner review of visual and motion fidelity remains required. GitHub Pages setup
   and deployment remain out of scope.
 - No new prototype assets, screenshots or recordings are included in this change.

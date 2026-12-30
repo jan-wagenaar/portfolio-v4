@@ -4,9 +4,13 @@
 // wrote can only be past the board. In his own measure: +x away from him, y up, +z his right.
 import * as THREE from "three";
 import { Kit, V, rng } from "./geometry.js";
+import type { SceneMaterials } from "./types";
+
+type Point2 = [number, number];
+type Stroke = [Point2, Point2];
 
 const { smoothstep, clamp, euclideanModulo: mod } = THREE.MathUtils,
-  lerp = (a, b, t) => a + (b - a) * t;
+  lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const WIDTH = 0.33,
   LEFT = -0.2,
   THICK = 0.014,
@@ -16,7 +20,7 @@ const PAGE = 0.28,
   PITCH = 0.028,
   FOLD = 0.098,
   MARGIN = 0.017,
-  FROM = [0.272, 1.158],
+  FROM: Point2 = [0.272, 1.158],
   FAR = 0.042,
   NEAR = 0.02,
   HANG = 1.0,
@@ -29,7 +33,7 @@ const sheetCol = "#f5edda",
   red = "#c8372a";
 const KINDS =
   "..--+++.....-+...--++++++....-..+++.....---+..++...--+.....+++++..--+";
-const line = (i) => {
+const line = (i: number) => {
   const k = mod(i, KINDS.length),
     c = KINDS[k];
   return {
@@ -42,14 +46,14 @@ const line = (i) => {
 
 // What he writes, in turn: a ring around a few lines, a squiggle under one, a rounder ring; each with a tick beside it.
 // [away from him, to his right], from the middle of the remark.
-const ring = (h, w, z, tilt) =>
+const ring = (h: number, w: number, z: number, tilt: number): Point2[] =>
   Array.from({ length: 27 }, (_, i) => {
     const a = 2.5 - (i / 26) * 6.9,
       r = 1 + 0.1 * (i / 26),
       y = Math.cos(a) * w * r;
     return [Math.sin(a) * h * r + tilt * y, z + y];
   });
-const tick = (s, z, m) =>
+const tick = (s: number, z: number, m: number): Point2[] =>
   [
     [0.006, 0],
     [-0.004, 0.008],
@@ -58,7 +62,7 @@ const tick = (s, z, m) =>
     [0.022, 0.038],
     [0.04, 0.049],
   ].map(([a, b]) => [s + a * m, z + b * m]);
-const REMARKS = [
+const REMARKS = ([
     [ring(0.03, 0.072, -0.03, 0), tick(0, 0.072, 1)],
     [
       Array.from({ length: 27 }, (_, i) => [
@@ -68,11 +72,11 @@ const REMARKS = [
       tick(0.004, 0.062, 1.15),
     ],
     [ring(0.042, 0.055, -0.062, 0.12), tick(-0.006, 0.022, 1.3)],
-  ].map((l) => ({
+  ] satisfies Point2[][][]).map((l) => ({
     l,
-    strokes: l.flatMap((q) => q.slice(1).map((e, i) => [q[i], e])),
+    strokes: l.flatMap((q) => q.slice(1).map((e, i): Stroke => [q[i], e])),
   })),
-  remark = (m) => REMARKS[mod(m, 3)],
+  remark = (m: number) => REMARKS[mod(m, 3)],
   STROKES = REMARKS[0].strokes.length;
 
 /* ---------- his hands: three pulls, then the pen from behind his ear for one remark ---------- */
@@ -82,11 +86,11 @@ const PULL = 0.14,
   GRIP = 0.205,
   WRITE = 0.118,
   PER = PULL * PULLS.length;
-export function review(t) {
+export function review(t: number) {
   const n = Math.floor(t / ROUND),
     [LONG, TICK] = remark(n).l,
     c = t - n * ROUND,
-    S = (a, b) => smoothstep(c, a, b);
+    S = (a: number, b: number) => smoothstep(c, a, b);
   let pulled = 0,
     back = 0,
     out = 0,
@@ -105,7 +109,7 @@ export function review(t) {
     tick = clamp((c - 10.95) / 0.4, 0, 1);
   // Follows a line with the nib just off the paper, then writes.
   const read = clamp((c - 8.05) / 0.75, 0, 1),
-    on = (l, u) => {
+    on = (l: Point2[], u: number): Point2 => {
       const x = u * (l.length - 1),
         i = Math.min(l.length - 2, Math.floor(x));
       return [
@@ -124,7 +128,7 @@ export function review(t) {
   if (c > 10.6) {
     const m = S(10.6, 10.95),
       q = on(TICK, tick),
-      e = LONG.at(-1);
+      e = LONG[LONG.length - 1];
     p = [lerp(e[0], q[0], m), lerp(e[1], q[1], m)];
     h = 0.0005 + 0.012 * Math.sin(m * Math.PI) + 0.045 * S(11.35, 11.85);
   }
@@ -149,11 +153,16 @@ const N0 = V(-Math.sin(SLOPE), Math.cos(SLOPE), 0),
   D0 = V(Math.cos(SLOPE), Math.sin(SLOPE), 0),
   near = V(...FROM, 0),
   far = near.clone().addScaledVector(D0, PAD);
-export const onPad = (s, up = 0) =>
+export const onPad = (s: number, up = 0) =>
   near.clone().addScaledVector(D0, s).addScaledVector(N0, up);
 // A curve walked at an even pace.
 class Curve {
-  constructor(...k) {
+  k: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+  len: Float32Array;
+  p: THREE.Vector3;
+  d: THREE.Vector3;
+  long = 0;
+  constructor(...k: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]) {
     this.k = k;
     this.len = new Float32Array(41);
     this.p = V(0, 0, 0);
@@ -173,7 +182,7 @@ class Curve {
     this.long = l;
     return this;
   }
-  at(u) {
+  at(u: number) {
     const [a, b, c, d] = this.k,
       v = 1 - u,
       k0 = v * v * v,
@@ -193,7 +202,7 @@ class Curve {
       )
       .normalize();
   }
-  walk(f, p, d) {
+  walk(f: number, p: THREE.Vector3, d: THREE.Vector3) {
     const L = clamp(f, 0, 1) * this.long;
     let i = 1;
     while (i < 40 && this.len[i] < L) i++;
@@ -219,9 +228,16 @@ const U1 = -FAR * top,
   U3 = U2 + HANG,
   END = U3 + 2 * PAGE;
 // The roll stands in the lift with him. On the floor it runs out until just before the table.
-const ROLL = { x: [0.735, 2.12], r: [0.104, 0.084], mid: 0.09 };
+const ROLL = { x: [0.735, 2.12] as const, r: [0.104, 0.084] as const, mid: 0.09 };
 
 class Course {
+  p: THREE.Vector3;
+  d: THREE.Vector3;
+  n: THREE.Vector3;
+  fall: Curve;
+  fed = 0;
+  roll = 0;
+  start = 0;
   constructor() {
     this.p = V(0, 0, 0);
     this.d = V(0, 0, 0);
@@ -233,7 +249,7 @@ class Course {
       V(0, 0, 0),
     );
   }
-  set(fed, speed, out) {
+  set(fed: number, speed: number, out: number) {
     this.fed = fed;
     this.roll = lerp(...ROLL.x, out);
     this.start = U0 - (this.roll - LAND);
@@ -252,7 +268,7 @@ class Course {
     return this;
   }
   // On the floor the folds still stand up a little, each in its own way, and it steps over the brass lip.
-  high(x) {
+  high(x: number) {
     const w = (this.fed - U0 + x - LAND - FOLD) / PAGE,
       j = Math.floor(w / 2),
       tent = 1 - Math.abs(w - 2 * j - 1),
@@ -266,7 +282,7 @@ class Course {
         (1 - smoothstep(x, this.roll - 0.38, this.roll - 0.06))
     );
   }
-  at(u) {
+  at(u: number) {
     const { p, d, n } = this;
     if (u < U0) {
       const x = LAND + U0 - u;
@@ -304,10 +320,10 @@ class Course {
 
 const tone = new THREE.Color(),
   pale = new THREE.Color(sheetCol);
-const faint = (col) => `#${tone.set(col).lerp(pale, 0.5).getHexString()}`;
+const faint = (col: string) => `#${tone.set(col).lerp(pale, 0.5).getHexString()}`;
 const flat = { edges: 0, ao: 1 };
 
-export function printout(mats) {
+export function printout(mats: SceneMaterials) {
   const g = new THREE.Group(),
     course = new Course(),
     zc = LEFT + WIDTH / 2;
@@ -357,7 +373,7 @@ export function printout(mats) {
       [soon, U3, 26],
     ],
     count = lying + steps.reduce((a, s) => a + s[2], 0) + 2 + 15;
-  const cols = [
+  const cols: [number, number, string][] = [
       [0, MARGIN, edgeCol],
       [MARGIN, WIDTH - MARGIN, sheetCol],
       [WIDTH - MARGIN, WIDTH, edgeCol],
@@ -398,7 +414,7 @@ export function printout(mats) {
     ["normal", nor],
     ["tint", tint],
     ["fx", fx],
-  ])
+  ] as const)
     geo.setAttribute(n, new THREE.BufferAttribute(a, 3));
   geo.setIndex(idx);
   geo.boundingSphere = new THREE.Sphere(V(1.3, 0.6, 0), 2.2);
@@ -410,7 +426,7 @@ export function printout(mats) {
   for (const [n, v] of [
     ["tint", tone.set("#c9b98f").toArray()],
     ["fx", [0, 1, 0]],
-  ])
+  ] as const)
     rimGeo.setAttribute(
       n,
       new THREE.BufferAttribute(
@@ -452,7 +468,7 @@ export function printout(mats) {
             f = e < 2 ? 1 : -1;
           pos[v] = p.x + n.x * 0.0009 * f;
           pos[v + 1] = p.y + n.y * 0.0009 * f;
-          pos[v + 2] = LEFT + cols[c][e % 2];
+          pos[v + 2] = LEFT + (e % 2 ? cols[c][1] : cols[c][0]);
           nor[v] = n.x * f;
           nor[v + 1] = n.y * f;
         }
@@ -487,15 +503,15 @@ export function printout(mats) {
     X = V(0, 0, 0),
     Y = V(0, 0, 0),
     Z = V(0, 0, 0),
-    inks = {};
+    inks: Record<string, [THREE.Color, THREE.Color]> = {};
   print.frustumCulled = false;
   g.add(print);
-  const inkOf = (col) =>
+  const inkOf = (col: string) =>
     (inks[col] ||= [new THREE.Color(col), new THREE.Color(faint(col))]);
   let used = 0,
     was = "";
   // A stroke on the paper: middle (u, z), length along `turn`, width, how far it lies on top. From behind it only shows through.
-  const put = (u, z, long, wide, up, col, turn = 0) => {
+  const put = (u: number, z: number, long: number, wide: number, up: number, col: string, turn = 0) => {
     if (u < course.start + 0.012 || u > END - 0.01) return;
     const { p, d, n } = course.at(u),
       s = course.side,
@@ -510,7 +526,7 @@ export function printout(mats) {
     print.setMatrixAt(used, M);
     print.setColorAt(used++, inkOf(col)[s < 0 ? 1 : 0]);
   };
-  function draw(n, drawn) {
+  function draw(n: number, drawn: number) {
     used = 0;
     const { fed, start } = course;
     for (
@@ -553,7 +569,7 @@ export function printout(mats) {
   // `out`: how far the roll has run out, 0 beside him in the lift, 1 across the floor.
   return {
     g,
-    update(r, out) {
+    update(r: ReturnType<typeof review>, out: number) {
       const now = `${r.fed.toFixed(5)} ${r.speed.toFixed(3)} ${out.toFixed(4)} ${r.n} ${r.drawn}`;
       if (now === was) return;
       was = now;
@@ -569,7 +585,7 @@ export function printout(mats) {
 }
 
 // The roll, one unit in radius. Its outside is the blank back, so the print only shows through.
-function reel(mats) {
+function reel(mats: SceneMaterials) {
   const k = new Kit(),
     lit = { ao: 1, glow: 0.24 },
     zc = LEFT + WIDTH / 2;
@@ -580,7 +596,7 @@ function reel(mats) {
   );
   for (let i = 0; i < 20; i++) {
     const l = line(i + 4),
-      bar = (z, r, wide, long, col) =>
+      bar = (z: number, r: number, wide: number, long: number, col: string) =>
         k.add(
           new THREE.CylinderGeometry(
             r,
@@ -615,7 +631,7 @@ function reel(mats) {
   spiral.setIndex(idx);
   spiral.computeVertexNormals();
   for (const s of [-1, 1]) {
-    const face = (up) => ({
+    const face = (up: number) => ({
       z: s * (WIDTH / 2 + up),
       ry: s < 0 ? Math.PI : 0,
       ...flat,
@@ -632,7 +648,7 @@ function reel(mats) {
 }
 
 // What came down earlier, page upon page, slid sideways over his shoes. Folds: [x, height, aside, askew].
-function heap(k, folds, seed = 5) {
+function heap(k: Kit, folds: [number, number, number?, number?][], seed = 5) {
   const r = rng(seed),
     half = WIDTH / 2,
     M = new THREE.Matrix4(),
@@ -651,7 +667,7 @@ function heap(k, folds, seed = 5) {
       b = pts[f + 1],
       long = a.p.distanceTo(b.p),
       bow = 0.002 + r() * 0.006;
-    const at = (v, u) =>
+    const at = (v: number, u: number) =>
       a.p
         .clone()
         .lerp(b.p, v)
@@ -661,7 +677,7 @@ function heap(k, folds, seed = 5) {
       [-1, -0.9, edgeCol],
       [-0.9, 0.9, sheetCol],
       [0.9, 1, edgeCol],
-    ]) {
+    ] as const) {
       const p = [],
         idx = [];
       for (let j = 0; j <= 6; j++) {
@@ -682,7 +698,7 @@ function heap(k, folds, seed = 5) {
       k.add(s, col, lit);
     }
     // Every other page lies face down.
-    const put = (v, u, l, w, lift, col, turn = 0) => {
+    const put = (v: number, u: number, l: number, w: number, lift: number, col: string, turn = 0) => {
       const c = at(v, u),
         d = at(v + 0.02, u)
           .sub(at(v - 0.02, u))

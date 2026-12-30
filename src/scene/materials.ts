@@ -1,6 +1,20 @@
 // The "lithograph" look: light is computed in a few printed tones, and grain
 // carries the transitions between them. Everything works in display colour space.
 import * as THREE from "three";
+import type { SceneMaterials } from "./types";
+
+interface FloorLighting {
+  index: number;
+  base: number;
+  amb: number;
+  sun: number;
+  sunDir: number[];
+  sunCol: string;
+  shade: string;
+  win: number[];
+  pane: number[];
+  pools?: number[][];
+}
 
 THREE.ColorManagement.enabled = false;
 
@@ -12,7 +26,7 @@ export const shared = {
   uLamp: { value: new THREE.Vector4(4.2, 5, 0, 1) }, // xyz of lamp mouth, w = intensity
   uLantern: { value: new THREE.Vector4(4.2, 1, 0, 0) }, // centre of closed lantern, w = glow
   uLampCol: { value: new THREE.Color("#ffd68a") },
-  tDyn: /** @type {{ value: THREE.Texture | null }} */ ({ value: null }),
+  tDyn: { value: null as THREE.Texture | null },
   uDynM: { value: new THREE.Matrix4() },
   uDynFloor: { value: 0 },
 };
@@ -156,34 +170,37 @@ void main(){
   gl_FragColor = vec4(col, 1.);
 }`;
 
-export function floorUniforms(o) {
-  const c = (v) => ({ value: new THREE.Color(v) });
+export function floorUniforms(o: FloorLighting) {
+  const c = (v: string) => ({ value: new THREE.Color(v) });
   return {
     ...shared,
     uIndex: { value: o.index },
     uBase: { value: o.base },
     uAmb: { value: o.amb },
     uSun: { value: o.sun },
-    uSunDir: { value: new THREE.Vector3(...o.sunDir).normalize() },
+    uSunDir: { value: new THREE.Vector3(o.sunDir[0], o.sunDir[1], o.sunDir[2]).normalize() },
     uSunCol: c(o.sunCol),
     uShade: c(o.shade),
-    uWin: { value: new THREE.Vector4(...o.win) },
-    uPane: { value: new THREE.Vector2(...o.pane) },
+    uWin: { value: new THREE.Vector4(o.win[0], o.win[1], o.win[2], o.win[3]) },
+    uPane: { value: new THREE.Vector2(o.pane[0], o.pane[1]) },
     uPools: {
       value: [0, 1, 2, 3].map(
-        (i) => new THREE.Vector4(...(o.pools?.[i] || [0, 5, 0, 3])),
+        (i) => {
+          const pool = o.pools?.[i] || [0, 5, 0, 3];
+          return new THREE.Vector4(pool[0], pool[1], pool[2], pool[3]);
+        },
       ),
     },
     uPoolI: { value: [0, 1, 2, 3].map((i) => o.pools?.[i]?.[4] || 0) },
-    tSun: /** @type {{ value: THREE.Texture | null }} */ ({ value: null }),
+    tSun: { value: null as THREE.Texture | null },
     uSunM: { value: new THREE.Matrix4() },
-    tAoF: /** @type {{ value: THREE.Texture | null }} */ ({ value: null }),
-    tAoW: /** @type {{ value: THREE.Texture | null }} */ ({ value: null }),
+    tAoF: { value: null as THREE.Texture | null },
+    tAoW: { value: null as THREE.Texture | null },
     uLine: { value: 0.55 },
   };
 }
 
-export function surfaceMaterial(uniforms, extra = {}) {
+export function surfaceMaterial(uniforms: Record<string, THREE.IUniform>, extra: THREE.ShaderMaterialParameters = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: vert,
     fragmentShader: frag,
@@ -194,7 +211,7 @@ export function surfaceMaterial(uniforms, extra = {}) {
     ...extra,
   });
 }
-export function lineMaterial(uniforms) {
+export function lineMaterial(uniforms: Record<string, THREE.IUniform>) {
   return new THREE.ShaderMaterial({
     vertexShader: vert,
     fragmentShader: frag,
@@ -206,7 +223,7 @@ export function lineMaterial(uniforms) {
 }
 
 // The paper lantern: glows from within, folds darken where they face up.
-export function lanternMaterial(u) {
+export function lanternMaterial(u: { closed: THREE.IUniform<number>; on: THREE.IUniform<number> }) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uClosed: u.closed, uOn: u.on },
     side: THREE.DoubleSide,
@@ -237,7 +254,7 @@ const depthMat = new THREE.MeshBasicMaterial({
   side: THREE.DoubleSide,
   colorWrite: false,
 });
-export function depthTarget(size) {
+export function depthTarget(size: number) {
   const rt = new THREE.WebGLRenderTarget(size, size, {
     depthBuffer: true,
     minFilter: THREE.NearestFilter,
@@ -247,7 +264,7 @@ export function depthTarget(size) {
   rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter;
   return rt;
 }
-export function renderDepth(renderer, root, rt, dir, centre, ext, matrixOut) {
+export function renderDepth(renderer: THREE.WebGLRenderer, root: THREE.Scene, rt: THREE.WebGLRenderTarget, dir: THREE.Vector3, centre: THREE.Vector3, ext: number, matrixOut: THREE.Matrix4) {
   const cam = new THREE.OrthographicCamera(-ext, ext, ext, -ext, 0.1, 60);
   cam.position.copy(centre).addScaledVector(dir, 30);
   cam.lookAt(centre);
@@ -291,7 +308,7 @@ const blurMat = new THREE.ShaderMaterial({
   fragmentShader: `varying vec2 v; uniform sampler2D t; uniform vec2 d; void main(){ float s=0.,w=0.; for(int i=-10;i<=10;i++){ float f=float(i)/10.; float k=exp(-f*f*3.); s+=texture2D(t,v+d*f).r*k; w+=k; } gl_FragColor=vec4(vec3(s/w),1.); }`,
 });
 quad.material = blurMat;
-export function bakeContact(renderer, scene, axis, base) {
+export function bakeContact(renderer: THREE.WebGLRenderer, scene: THREE.Scene, axis: "x" | "y", base: number) {
   const w = axis === "y" ? 288 : 896,
     h = axis === "y" ? 896 : 320;
   const mk = () => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
@@ -409,7 +426,7 @@ export const grainMask = new THREE.Mesh(
 grainMask.renderOrder = -10;
 grainMask.frustumCulled = false;
 grainMask.visible = false;
-export function grainSide(mats, side) {
+export function grainSide(mats: SceneMaterials, side: number) {
   // 0 whole, 1 where the grain has come in, -1 where it hasn't yet
   for (const m of Object.values(mats)) {
     m.stencilWrite = side !== 0;
@@ -420,7 +437,7 @@ export function grainSide(mats, side) {
   }
 }
 
-export function warmUp(renderer, lantern) {
+export function warmUp(renderer: THREE.WebGLRenderer, lantern: THREE.Material) {
   const u = floorUniforms({
     index: 0,
     base: 0,
@@ -439,15 +456,15 @@ export function warmUp(renderer, lantern) {
     ["tint", 3],
     ["fx", 3],
     ["t", 1],
-  ])
+  ] as const)
     geo.setAttribute(
       n,
       new THREE.Float32BufferAttribute(new Float32Array(k * 3), k),
     );
   const cam = new THREE.OrthographicCamera(),
-    compile = (...objects) =>
+    compile = (...objects: THREE.Object3D[]) =>
       renderer.compile(new THREE.Scene().add(...objects), cam),
-    mesh = (m) => new THREE.Mesh(geo, m);
+    mesh = (m: THREE.Material) => new THREE.Mesh(geo, m);
   compile(
     mesh(surfaceMaterial(u)),
     new THREE.LineSegments(geo, lineMaterial(u)),

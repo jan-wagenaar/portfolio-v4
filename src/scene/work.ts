@@ -1,33 +1,23 @@
 import * as THREE from "three";
 import { Kit, V, loft, rng } from "./geometry.js";
-import { Jan, thumb, openHand } from "./person.js";
+import { thumb, openHand } from "./person.js";
+import { janAt } from "./personPlacement";
+import { wrist } from "./wrist";
 import map from "./work-map.json";
 import { THICK, onPad, printout, review } from "./printout.js";
+import type { Point3, SceneMaterials, SceneState } from "./types";
 
-const HUMAN = 1.35;
+type Update = (time: number, selected: number, delta: number) => void;
+type Direction = { d: THREE.Vector3; p: THREE.Vector3; e: THREE.Vector3 };
+type TilePose = { free?: number; away?: boolean; rest?: boolean };
+const point = (v: THREE.Vector3): Point3 => [v.x, v.y, v.z];
+
 const bone = "#efe6d2",
   ink = "#1d1719",
   steel = "#aeb0aa",
   wood = "#b57a45",
   brass = "#c79a4a";
-const wrist = (to, dir, palm, at) => {
-  const y = dir.clone().normalize(),
-    x = palm.clone().addScaledVector(y, -y.dot(palm)).normalize(),
-    z = V(0, 0, 0).crossVectors(x, y);
-  return to
-    .clone()
-    .addScaledVector(x, -at[0])
-    .addScaledVector(y, -at[1])
-    .addScaledVector(z, -at[2]);
-};
-const janAt = (mats, x, z, ry, pose) => {
-  const j = new Jan(mats, pose);
-  j.g.scale.setScalar(HUMAN);
-  j.g.position.set(x, 0, z);
-  j.g.rotation.y = ry;
-  return j;
-};
-function duck(k, x, y, z, ry) {
+function duck(k: Kit, x: number, y: number, z: number, ry: number) {
   k.at(x, y, z, ry, () => {
     const c = "#f3c62f",
       f = { edges: 0, ao: 1 };
@@ -76,7 +66,7 @@ function duck(k, x, y, z, ry) {
     k.ball(1, 0.126, 0.153, 0, "#c9502a", { s: [0.028, 0.009, 0.026], ...f });
   });
 }
-function tileWork(g, mats) {
+function tileWork(g: THREE.Group, mats: SceneMaterials) {
   const k = new Kit(),
     qx = 0.62,
     qz = -0.72;
@@ -95,9 +85,9 @@ function tileWork(g, mats) {
   // The left hand carries the board. The right one pulls the paper in by its edge, then takes the pen from behind his ear.
   const paper = printout(mats),
     up = onPad(0, 1).sub(onPad(0)),
-    nib = [0.05, 0.215, -0.02],
-    pinch = [0.0305, 0.158, -0.02],
-    tip = [0.03, 0.15, 0];
+    nib: Point3 = [0.05, 0.215, -0.02],
+    pinch: Point3 = [0.0305, 0.158, -0.02],
+    tip: Point3 = [0.03, 0.15, 0];
   const dL = V(0.86, 0.12, 0.5),
     hL = wrist(
       onPad(0.135, -THICK - 0.005).setZ(-0.2),
@@ -129,14 +119,14 @@ function tileWork(g, mats) {
     head: [0, 0, 0],
     handL: "under",
     handR: "pen",
-    hL: hL.toArray(),
+    hL: point(hL),
     hR: [0.3, 1.25, 0.1],
-    dL: dL.toArray(),
-    palmL: up.toArray(),
-    dR: write.d.toArray(),
-    palmR: write.p.toArray(),
+    dL: point(dL),
+    palmL: point(up),
+    dR: point(write.d),
+    palmR: point(write.p),
     eL: [-0.3, -0.8, -1],
-    eR: write.e.toArray(),
+    eR: point(write.e),
     fL: [0.05, 0.085, -0.15],
     fR: [0.03, 0.085, 0.1],
     yR: -0.25,
@@ -152,7 +142,7 @@ function tileWork(g, mats) {
     ]).mesh(mats);
   th.position.set(0, 0.02, 0.022);
   j.arm.L.hand.add(th);
-  const pencil = (a, b, c) => {
+  const pencil = (a: Point3, b: Point3, c: Point3) => {
     const p = new Kit();
     p.rod(a, b, 0.0108, "#b9482f", { ao: 1 });
     p.ball(0.0108, ...a, "#b9482f", { ao: 1 });
@@ -170,7 +160,7 @@ function tileWork(g, mats) {
   j.g.add(hand);
   const butt = V(0.118, 0.066, 0.103),
     stored = pencil(
-      butt.toArray(),
+      point(butt),
       [-0.016, 0.036, 0.0965],
       [-0.037, 0.031, 0.095],
     );
@@ -187,25 +177,27 @@ function tileWork(g, mats) {
   let out = 0,
     pace = 0,
     fresh = true;
-  const reach = (to, a, at, w) => {
+  const reach = (to: THREE.Vector3, a: Direction, at: Point3, w?: number) => {
     const { hR } = j.targets,
       h = wrist(to, a.d, a.p, at);
+    const direction = j.handDir.R;
+    const palm = j.palm.R;
+    const elbow = j.pose.eR;
+    if (!direction || !palm || !elbow) throw new Error("Missing drawing pose.");
     if (w === undefined) {
       hR.copy(h);
-      j.handDir.R.copy(a.d);
-      j.palm.R.copy(a.p);
-      j.pose.eR = a.e.toArray();
+      direction.copy(a.d);
+      palm.copy(a.p);
+      j.pose.eR = point(a.e);
     } else {
       hR.lerp(h, w);
-      j.handDir.R.lerp(a.d, w);
-      j.palm.R.lerp(a.p, w);
-      j.pose.eR = V(...j.pose.eR)
-        .lerp(a.e, w)
-        .toArray();
+      direction.lerp(a.d, w);
+      palm.lerp(a.p, w);
+      j.pose.eR = point(V(...elbow).lerp(a.e, w));
     }
   };
   // `free`: how much room the lantern leaves for the roll. `away`: he is leaving, so it winds itself in first. `rest`: no history.
-  return (t, _live, dt, { free = 1, away = false, rest = false } = {}) => {
+  return (t: number, _live: boolean, dt: number, { free = 1, away = false, rest = false }: TilePose = {}) => {
     const r = review(t),
       back = (r.grip - 0.135) / 0.07;
     if (rest || fresh) {
@@ -256,8 +248,8 @@ function tileWork(g, mats) {
     return out;
   };
 }
-function roomWork(k, dyn, mats) {
-  const ups = [];
+function roomWork(k: Kit, dyn: THREE.Group, mats: SceneMaterials) {
+  const ups: Update[] = [];
   demandMap(k, dyn, mats, ups);
   // Propagation bench
   const ax = 2.4,
@@ -278,7 +270,7 @@ function roomWork(k, dyn, mats) {
       az + z,
       z ? "#c4704a" : "#c9b2d8",
     );
-  const spots = [],
+  const spots: [number, number, number, number, number][] = [],
     r = rng(5);
   for (let a = 0; a < 2; a++)
     for (let b = 0; b < 4; b++) {
@@ -431,7 +423,7 @@ function roomWork(k, dyn, mats) {
     const A = V(bx, 1.2 - pull * 0.26 + 0.74 + jit, bz - 0.2),
       B = V(cx, 1.37, cz + 0.43),
       sag = 0.62 - pull * 0.5;
-    const pt = (u) =>
+    const pt = (u: number) =>
       V(
         A.x + (B.x - A.x) * u,
         A.y + (B.y - A.y) * u - 4 * sag * u * (1 - u),
@@ -451,10 +443,10 @@ function roomWork(k, dyn, mats) {
     }
     chain.instanceMatrix.needsUpdate = true;
   });
-  return (t, s, dt) => ups.forEach((u) => u(t, s.sel, dt));
+  return (t: number, s: SceneState, dt: number) => ups.forEach((u) => u(t, s.sel, dt));
 }
 
-const PLACES = {
+const PLACES: Record<string, [number, number]> = {
   ams: [4.9, 52.37],
   rot: [4.48, 51.92],
   hag: [4.3, 52.08],
@@ -512,7 +504,7 @@ const SCENES = [
     ens: 0.22,
   },
 ];
-function demandMap(k, dyn, mats, ups) {
+function demandMap(k: Kit, dyn: THREE.Group, mats: SceneMaterials, ups: Update[]) {
   const x0 = 3.85,
     z0 = 5.25,
     cs = 0.05,
@@ -520,12 +512,12 @@ function demandMap(k, dyn, mats, ups) {
     cells = map.cells,
     n = cells.length,
     r = rng(12);
-  const cell = ([lon, lat]) => [
+  const cell = ([lon, lat]: readonly [number, number]) => [
     ((lon - map.lon0) * 111.2 * Math.cos((52.2 * Math.PI) / 180)) / map.km,
     ((map.lat0 - lat) * 111.2) / map.km,
   ];
-  const X = (j) => x0 + (j - map.H / 2) * cs,
-    Z = (i) => z0 - (i - map.W / 2) * cs;
+  const X = (j: number) => x0 + (j - map.H / 2) * cs,
+    Z = (i: number) => z0 - (i - map.W / 2) * cs;
   k.box(2.86, 0.09, 2.5, x0, 0.79, z0, wood);
   k.box(2.72, 0.035, 2.36, x0, 0.885, z0, "#1b2c49");
   for (const x of [-1.24, 1.24])
@@ -622,6 +614,7 @@ function demandMap(k, dyn, mats, ups) {
         inst.setColorAt(c, col.copy(ramp[s]).lerp(ramp[s + 1], q - s));
       }
       inst.instanceMatrix.needsUpdate = true;
+      if (!inst.instanceColor) throw new Error("Demand map colors were not initialized.");
       inst.instanceColor.needsUpdate = true;
     }
     pins.forEach((m, p) => {

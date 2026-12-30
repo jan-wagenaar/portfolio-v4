@@ -1,14 +1,52 @@
 // Small modelling kit: primitives are merged into one mesh plus one set of drawn edges.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import type { Point3, SceneMaterials } from "./types";
 
-export const V = (x, y, z) => new THREE.Vector3(x, y, z);
-export const rng = (s) => () =>
+type Point2 = readonly [number, number];
+type RibbonPoint = readonly [number, number, number?];
+type Ring = readonly [number, number, number, number, number];
+interface GeometryOptions {
+  x?: number;
+  y?: number;
+  z?: number;
+  rx?: number;
+  ry?: number;
+  rz?: number;
+  s?: number | Point3;
+  glow?: number;
+  ao?: number;
+  edges?: number;
+  order?: THREE.EulerOrder;
+  seg?: number;
+  open?: boolean;
+  straight?: boolean;
+  tension?: number;
+  steps?: number;
+  sides?: number;
+  r2?: number;
+  holes?: readonly (readonly Point2[])[];
+  bevel?: number;
+}
+
+export const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+export const rng = (s: number) => () =>
   ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 const _c = new THREE.Color();
 const e3 = new THREE.Euler();
 
 export class Kit {
+  p: number[];
+  n: number[];
+  c: number[];
+  f: number[];
+  lp: number[];
+  lc: number[];
+  lf: number[];
+  m: THREE.Matrix4;
+  stack: THREE.Matrix4[];
+  surf: number;
+
   constructor() {
     this.p = [];
     this.n = [];
@@ -22,16 +60,16 @@ export class Kit {
     this.surf = 0;
   }
   // Run fn inside a local transform.
-  at(x, y, z, ry, fn) {
+  at(x: number, y: number, z: number, ry: number, fn: (kit: Kit) => void) {
     this.stack.push(this.m.clone());
     this.m.multiply(
       new THREE.Matrix4().makeRotationY(ry || 0).setPosition(x, y, z),
     );
     fn(this);
-    this.m = this.stack.pop();
+    this.m = this.stack.pop()!;
     return this;
   }
-  add(geo, color, o = {}) {
+  add(geo: THREE.BufferGeometry, color: THREE.ColorRepresentation, o: GeometryOptions = {}) {
     const {
       x = 0,
       y = 0,
@@ -45,7 +83,7 @@ export class Kit {
       edges = 28,
       order = "XYZ",
     } = o;
-    const sc = Array.isArray(s) ? V(...s) : V(s, s, s);
+    const sc = typeof s === "number" ? V(s, s, s) : V(...s);
     const M = new THREE.Matrix4()
       .compose(
         V(x, y, z),
@@ -58,16 +96,16 @@ export class Kit {
     g.applyMatrix4(M);
     // A mirrored part keeps its outside on the outside.
     if (M.determinant() < 0)
-      for (const { array: a } of Object.values(g.attributes))
+      for (const { array: a } of Object.values(g.attributes) as THREE.BufferAttribute[])
         for (let i = 0; i < a.length; i += 9)
           for (let k = 3; k < 6; k++) {
             const q = a[i + k];
             a[i + k] = a[i + k + 3];
             a[i + k + 3] = q;
           }
-    const P = g.attributes.position.array,
-      N = g.attributes.normal.array,
-      G = g.attributes.tint?.array;
+    const P = (g.attributes.position as THREE.BufferAttribute).array,
+      N = (g.attributes.normal as THREE.BufferAttribute).array,
+      G = (g.attributes.tint as THREE.BufferAttribute | undefined)?.array;
     _c.set(color);
     for (let i = 0; i < P.length; i += 3) {
       this.p.push(P[i], P[i + 1], P[i + 2]);
@@ -90,7 +128,7 @@ export class Kit {
     return this;
   }
   // Boxes stand on y (base), centred on x/z.
-  box(w, h, d, x, y, z, color, o = {}) {
+  box(w: number, h: number, d: number, x: number, y: number, z: number, color: THREE.ColorRepresentation, o: GeometryOptions = {}) {
     return this.add(new THREE.BoxGeometry(w, h, d), color, {
       x,
       y: y + h / 2,
@@ -98,7 +136,7 @@ export class Kit {
       ...o,
     });
   }
-  soft(w, h, d, r, x, y, z, color, o = {}) {
+  soft(w: number, h: number, d: number, r: number, x: number, y: number, z: number, color: THREE.ColorRepresentation, o: GeometryOptions = {}) {
     return this.add(new RoundedBoxGeometry(w, h, d, 3, r), color, {
       x,
       y: y + h / 2,
@@ -107,14 +145,14 @@ export class Kit {
       ...o,
     });
   }
-  cyl(r1, r2, h, x, y, z, color, o = {}) {
+  cyl(r1: number, r2: number, h: number, x: number, y: number, z: number, color: THREE.ColorRepresentation, o: GeometryOptions = {}) {
     return this.add(
       new THREE.CylinderGeometry(r2, r1, h, o.seg || 28, 1, !!o.open),
       color,
       { x, y: y + h / 2, z, edges: 40, ...o },
     );
   }
-  ball(r, x, y, z, color, o = {}) {
+  ball(r: number, x: number, y: number, z: number, color: THREE.ColorRepresentation, o: GeometryOptions = {}) {
     return this.add(new THREE.SphereGeometry(r, 18, 12), color, {
       x,
       y,
@@ -123,7 +161,7 @@ export class Kit {
       ...o,
     });
   }
-  lathe(pts, x, y, z, color, o = {}) {
+  lathe(pts: readonly Point2[], x: number, y: number, z: number, color: THREE.ColorRepresentation, o: GeometryOptions = {}) {
     return this.add(
       new THREE.LatheGeometry(
         pts.map((p) => new THREE.Vector2(...p)),
@@ -133,11 +171,11 @@ export class Kit {
       { x, y, z, edges: 40, ...o },
     );
   }
-  tube(pts, r, color, o = {}) {
+  tube(pts: readonly Point3[], r: number, color: THREE.ColorRepresentation, o: GeometryOptions = {}) {
     const v = pts.map((p) => V(...p));
     const c = o.straight
       ? (() => {
-          const k = new THREE.CurvePath();
+          const k = new THREE.CurvePath<THREE.Vector3>();
           for (let i = 1; i < v.length; i++)
             k.add(new THREE.LineCurve3(v[i - 1], v[i]));
           return k;
@@ -149,7 +187,7 @@ export class Kit {
       { edges: 0, ...o },
     );
   }
-  rod(a, b, r, color, o = {}) {
+  rod(a: Point3, b: Point3, r: number, color: THREE.ColorRepresentation, o: GeometryOptions = {}) {
     const A = V(...a),
       B = V(...b),
       d = B.clone().sub(A),
@@ -170,7 +208,7 @@ export class Kit {
       ...o,
     });
   }
-  slab(shapePts, depth, color, o = {}) {
+  slab(shapePts: readonly Point2[], depth: number, color: THREE.ColorRepresentation, o: GeometryOptions = {}) {
     const s = new THREE.Shape(shapePts.map((p) => new THREE.Vector2(...p)));
     for (const h of o.holes || [])
       s.holes.push(new THREE.Path(h.map((p) => new THREE.Vector2(...p))));
@@ -189,7 +227,7 @@ export class Kit {
   }
   geo() {
     const g = new THREE.BufferGeometry();
-    const f = (a, n = 3) => new THREE.BufferAttribute(new Float32Array(a), n);
+    const f = (a: number[], n = 3) => new THREE.BufferAttribute(new Float32Array(a), n);
     g.setAttribute("position", f(this.p));
     g.setAttribute("normal", f(this.n));
     g.setAttribute("tint", f(this.c));
@@ -198,14 +236,14 @@ export class Kit {
   }
   lineGeo() {
     const g = new THREE.BufferGeometry();
-    const f = (a) => new THREE.BufferAttribute(new Float32Array(a), 3);
+    const f = (a: number[]) => new THREE.BufferAttribute(new Float32Array(a), 3);
     g.setAttribute("position", f(this.lp));
     g.setAttribute("tint", f(this.lc));
     g.setAttribute("fx", f(this.lf));
     return g;
   }
   // Mesh with its drawn edges as a child.
-  mesh(mats) {
+  mesh(mats: SceneMaterials) {
     const m = new THREE.Mesh(this.geo(), mats.surface);
     if (this.lp.length) {
       const l = new THREE.LineSegments(this.lineGeo(), mats.line);
@@ -218,15 +256,15 @@ export class Kit {
 }
 
 // Loft through superelliptic rings: [x, y, z, halfDepthX, halfWidthZ].
-export function loft(rings, seg = 20, pow = 2.3, cap = true) {
-  const pos = [],
-    idx = [];
-  const ring = (r) => {
+export function loft(rings: readonly Ring[], seg = 20, pow = 2.3, cap = true) {
+  const pos: number[] = [],
+    idx: number[] = [];
+  const ring = (r: Ring) => {
     for (let i = 0; i < seg; i++) {
       const a = (i / seg) * Math.PI * 2,
         c = Math.cos(a),
         s = Math.sin(a);
-      const k = (v) => Math.sign(v) * Math.abs(v) ** (2 / pow);
+      const k = (v: number) => Math.sign(v) * Math.abs(v) ** (2 / pow);
       pos.push(r[0] + k(c) * r[3], r[1], r[2] + k(s) * r[4]);
     }
   };
@@ -260,8 +298,8 @@ export function loft(rings, seg = 20, pow = 2.3, cap = true) {
 }
 
 // A painted stripe on a plane. `path` is a list of [u, v] points, optional corner radius; map(u,v) -> world.
-export function ribbonPoints(path, r = 0.5) {
-  const out = [];
+export function ribbonPoints(path: readonly RibbonPoint[], r = 0.5): Point2[] {
+  const out: Point2[] = [];
   for (let i = 0; i < path.length; i++) {
     const p = path[i],
       a = path[i - 1],
@@ -300,10 +338,10 @@ export function ribbonPoints(path, r = 0.5) {
   }
   return out;
 }
-export function ribbon(path, width, map, normal, r) {
+export function ribbon(path: readonly RibbonPoint[], width: number, map: (u: number, v: number) => Point3, normal: Point3, r?: number) {
   const P = ribbonPoints(path, r),
-    L = [],
-    Rr = [];
+    L: Point2[] = [],
+    Rr: Point2[] = [];
   for (let i = 0; i < P.length; i++) {
     const a = P[Math.max(0, i - 1)],
       b = P[Math.min(P.length - 1, i + 1)],
@@ -321,9 +359,9 @@ export function ribbon(path, width, map, normal, r) {
     L.push([p[0] + m[0] * k, p[1] + m[1] * k]);
     Rr.push([p[0] - m[0] * k, p[1] - m[1] * k]);
   }
-  const pos = [],
-    nor = [],
-    push = (q) => {
+  const pos: number[] = [],
+    nor: number[] = [],
+    push = (q: Point2) => {
       pos.push(...map(q[0], q[1]));
       nor.push(...normal);
     };
