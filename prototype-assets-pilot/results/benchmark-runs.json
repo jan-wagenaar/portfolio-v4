@@ -89,16 +89,33 @@
         "changedChannels": 706484,
         "maxChannelDelta": 219
       }
+    },
+    {
+      "measuredAt": "2026-12-30T07:22:03.637Z",
+      "labelsMedianMs": {
+        "runtimeCanvas": 2.8,
+        "prebuiltPng": 62.0
+      },
+      "furnitureMedianMs": {
+        "runtimeGeometry": 20.2,
+        "prebuiltGltf": 35.9
+      },
+      "renderedPngMedianMs": 20.9,
+      "renderedSvgMedianMs": 54.7,
+      "svgPixelDifference": {
+        "changedChannels": 706500,
+        "maxChannelDelta": 211
+      }
     }
   ],
   "followUpSummary": {
     "medianOfNineTrialRunMediansMs": {
-      "labelsRuntimeCanvas": 1.2,
-      "labelsPrebuiltPng": 41.2,
-      "furnitureRuntimeGeometry": 8.5,
-      "furniturePrebuiltGltf": 25.6,
-      "renderedPng": 19.0,
-      "renderedSvg": 38.1
+      "labelsRuntimeCanvas": 1.55,
+      "labelsPrebuiltPng": 45.3,
+      "furnitureRuntimeGeometry": 10.75,
+      "furniturePrebuiltGltf": 26.15,
+      "renderedPng": 19.95,
+      "renderedSvg": 46.4
     },
     "assetBytes": {
       "labelsPngTotal": 92150,
@@ -118,5 +135,5 @@
       ]
     }
   },
-  "interpretation": "All observed prebuilt paths were slower under these local conditions. PNG preserved its fixed view exactly; SVGRenderer produced a large visual difference and should not be considered equivalent. Timings are directional and do not generalize to full-scene startup or other devices."
+  "interpretation": "Across four follow-up runs, all observed prebuilt paths were slower under these local conditions. PNG preserved its fixed view exactly; SVGRenderer produced a large visual difference and should not be considered equivalent. A later run contained large individual timing outliers, so timings are directional and do not generalize to full-scene startup or other devices."
 }
