@@ -31,7 +31,9 @@ for (const viewport of [
     await page.goto("./");
 
     const scene = await page.locator("#desk-scene").boundingBox();
-    expect(scene.x + scene.width).toBe(viewport.width);
+    const contentWidth = await page.evaluate(() => document.documentElement.clientWidth);
+    expect(scene.x).toBe(0);
+    expect(scene.x + scene.width).toBe(contentWidth);
     expect(scene.y + scene.height).toBeGreaterThan(viewport.height - 6);
 
     await expect(page.getByText("I build web applications.", { exact: false })).toBeInViewport();
