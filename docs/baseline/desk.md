@@ -2,10 +2,11 @@
 
 ## Privacy and reference status
 
-The site uses only a newly drawn, generic SVG illustration and generic Desk/Portfolio labels.
-It contains no prototype source, prototype media, personal contact details, analytics, or
-third-party scripts. The repository was verified private; its visibility and deployment
-settings were not changed.
+The captures below record the original baseline, which used only a newly drawn, generic SVG
+illustration and generic Desk/Portfolio labels, with no prototype source or media. The owner
+has since approved prototype material, and the fallback now uses rendered stills from the
+prototype's scenes (see the README). The repository was verified private; its visibility and
+deployment settings were not changed.
 
 The pinned prototype reference is
 `3d409d9627cd98843f941be6e2d78e7cb3501218`. On 30 December 2026 the authorized project

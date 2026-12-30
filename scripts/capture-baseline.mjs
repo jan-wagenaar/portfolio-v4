@@ -60,7 +60,7 @@ for (const viewport of viewports) {
       loadEventMs: Math.round(navigation.loadEventEnd),
       measurableTransferBytes: resources.reduce((bytes, resource) => bytes + resource.transferSize, 0),
       resourceCount: resources.length,
-      imageReady: document.querySelector("#desk-scene img")?.naturalWidth === 720,
+      imageReady: document.querySelector("#desk-scene img")?.naturalWidth > 0,
       animationFramesPerSecond: frameRate,
     };
   });
