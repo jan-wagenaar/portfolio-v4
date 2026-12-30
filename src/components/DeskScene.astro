@@ -7,13 +7,17 @@
 <canvas class="scene" aria-hidden="true"></canvas>
 
 <script>
-  import { startDeskScene } from "../scene/deskScene";
-
   const canvas = document.querySelector<HTMLCanvasElement>("canvas.scene");
   if (canvas) {
-    startDeskScene(canvas).catch((error: unknown) => {
+    import("../scene/officeScene.js").then(({ startOfficeScene }) => startOfficeScene(canvas)).catch((error: unknown) => {
       document.documentElement.classList.remove("desk-scene-loading");
-      console.error("Could not initialize the Desk scene", error);
+      document.documentElement.classList.remove("live");
+      for (const copy of document.querySelectorAll<HTMLElement>(".floor .copy")) {
+        copy.style.removeProperty("transform");
+        copy.style.removeProperty("visibility");
+        copy.style.removeProperty("opacity");
+      }
+      console.error("Could not initialize the office scene", error);
     });
   }
 </script>
@@ -21,6 +25,7 @@
 <style>
   .scene {
     position: fixed;
+    z-index: 1;
     inset: 0;
     width: 100%;
     height: 100%;

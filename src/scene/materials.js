@@ -345,3 +345,125 @@ export function bakeContact(renderer, scene, axis, base) {
   b.dispose();
   return a.texture;
 }
+
+// Jan's shadow on the inside of the paper.
+export const silhouetteMaterial = new THREE.ShaderMaterial({
+  uniforms: shared,
+  depthFunc: THREE.GreaterDepth,
+  depthWrite: false,
+  stencilWrite: true,
+  stencilRef: 1,
+  stencilFunc: THREE.EqualStencilFunc,
+  vertexShader: `varying vec3 vP; void main(){ mat4 m=modelMatrix;
+    vec4 w=m*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader: `precision highp float; varying vec3 vP; uniform float uPx,uCell;
+    float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+    void main(){ vec2 g=floor(vec2((vP.x-vP.z)*.70711,(-vP.x+2.*vP.y-vP.z)*.40825)*uPx/uCell+.5);
+      if(hash(g+3.)>.88) discard; gl_FragColor=vec4(.50,.24,.10,1.); }`,
+});
+
+// Hidden-line pass: where a slab covers the lantern, hatching is printed on the slab itself,
+// so furniture standing in front still covers it.
+export const hiddenMaterial = new THREE.ShaderMaterial({
+  uniforms: { ...shared, uSlab: { value: new THREE.Vector2() } },
+  depthWrite: false,
+  transparent: true,
+  side: THREE.DoubleSide,
+  stencilWrite: true,
+  stencilRef: 0,
+  stencilFunc: THREE.EqualStencilFunc,
+  stencilZPass: THREE.IncrementStencilOp,
+  stencilFuncMask: 0x7f,
+  stencilWriteMask: 0x7f,
+  vertexShader: `varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader: `precision highp float; varying vec3 vP; uniform vec2 uSlab; uniform float uPower;
+    void main(){
+      float rise=uSlab.x-vP.y, t=min(rise,8.5-vP.x); // walk towards the camera until we leave the slab
+      if(rise<0.||vP.y+t<uSlab.x-.9) discard;
+      vec2 q=vP.xz+rise; float hole=step(abs(q.x-4.2),1.3)*step(abs(q.y),1.25);
+      float R=(vP.x-vP.z)*.70711, U=(-vP.x+2.*vP.y-vP.z)*.40825;
+      float h=abs(fract((R*.5+U*.866)*6.)-.5)*2., a=(1.-smoothstep(.14,.24,h))*mix(1.,uSlab.y,hole); if(a<.02) discard;
+      gl_FragDepth=gl_FragCoord.z-(t*1.7320508+.03)/219.9;
+      gl_FragColor=vec4(1.,.84,.52,a*.5); }`,
+});
+
+// Grain dissolve between two floors standing in the same place: a random part of the pixels gets a
+// stencil bit, one floor prints where it is set and the other where it isn't.
+export const grainMask = new THREE.Mesh(
+  new THREE.PlaneGeometry(2, 2),
+  new THREE.ShaderMaterial({
+    uniforms: { uMix: { value: 0 } },
+    depthTest: false,
+    depthWrite: false,
+    colorWrite: false,
+    stencilWrite: true,
+    stencilRef: 0x80,
+    stencilFunc: THREE.AlwaysStencilFunc,
+    stencilZPass: THREE.ReplaceStencilOp,
+    stencilWriteMask: 0x80,
+    vertexShader: `void main(){ gl_Position=vec4(position.xy,0.,1.); }`,
+    fragmentShader: `precision highp float; uniform float uMix;
+    void main(){ vec3 q=fract(vec3(floor(gl_FragCoord.xy*.5).xyx)*.1031); q+=dot(q,q.yzx+33.33); if(fract((q.x+q.y)*q.z)>=uMix) discard; gl_FragColor=vec4(1.); }`,
+  }),
+);
+grainMask.renderOrder = -10;
+grainMask.frustumCulled = false;
+grainMask.visible = false;
+export function grainSide(mats, side) {
+  // 0 whole, 1 where the grain has come in, -1 where it hasn't yet
+  for (const m of Object.values(mats)) {
+    m.stencilWrite = side !== 0;
+    m.stencilRef = side > 0 ? 0x80 : 0;
+    m.stencilFunc = THREE.EqualStencilFunc;
+    m.stencilFuncMask = 0x80;
+    m.stencilWriteMask = 0;
+  }
+}
+
+export function warmUp(renderer, lantern) {
+  const u = floorUniforms({
+    index: 0,
+    base: 0,
+    amb: 0,
+    sun: 0,
+    sunDir: [0, 1, 0],
+    sunCol: "#000",
+    shade: "#000",
+    win: [0, 0, 0, 0],
+    pane: [1, 1],
+  });
+  const geo = new THREE.BufferGeometry();
+  for (const [n, k] of [
+    ["position", 3],
+    ["normal", 3],
+    ["tint", 3],
+    ["fx", 3],
+    ["t", 1],
+  ])
+    geo.setAttribute(
+      n,
+      new THREE.Float32BufferAttribute(new Float32Array(k * 3), k),
+    );
+  const cam = new THREE.OrthographicCamera(),
+    compile = (...objects) =>
+      renderer.compile(new THREE.Scene().add(...objects), cam),
+    mesh = (m) => new THREE.Mesh(geo, m);
+  compile(
+    mesh(surfaceMaterial(u)),
+    new THREE.LineSegments(geo, lineMaterial(u)),
+    mesh(lantern),
+    mesh(silhouetteMaterial),
+    mesh(hiddenMaterial),
+    new THREE.Mesh(grainMask.geometry, grainMask.material),
+  );
+  const rt = new THREE.WebGLRenderTarget(1, 1);
+  renderer.setRenderTarget(rt);
+  compile(
+    mesh(depthMat),
+    new THREE.LineSegments(geo, depthMat),
+    mesh(proxMat),
+    new THREE.Mesh(quad.geometry, blurMat),
+  );
+  renderer.setRenderTarget(null);
+  rt.dispose();
+}

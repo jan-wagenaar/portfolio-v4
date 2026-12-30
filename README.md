@@ -1,6 +1,6 @@
 # Portfolio v4
 
-Static Astro and TypeScript site with an owner-approved Desk scene and still fallback.
+Static Astro and TypeScript site with owner-approved Desk and Selected work scenes and still fallbacks.
 
 ## Code and styling conventions
 
@@ -50,7 +50,19 @@ The page is the fallback for visitors without JavaScript or WebGL, or when the s
 A floor uses a full-page still when both `src/assets/stills/<floor>-wide.webp` (1600×1000)
 and `<floor>-narrow.webp` (780×1688, portrait viewports) exist, otherwise the generic
 `public/desk.svg` illustration. Owner-approved stills are committed for `desk`, `work`,
-`how`, `experience`, `off` and `coffee`; only Desk is wired in.
+`how`, `experience`, `off` and `coffee`; Desk and Selected work are wired in.
+
+## Adding a floor
+
+Add its navigation entry to `src/lib/floors.ts`, then render `Floor` in
+`src/pages/index.astro` with the matching entry and index. Place semantic content in its
+default slot and optional decorative content in its `scene` slot. Add its wide and narrow
+stills under `src/assets/stills/` using the existing floor ID.
+
+Register a matching, ordered scene in `src/scene/floors.js`. Its lazy loader supplies
+`room(kit, dynamicGroup, materials)` and `tile(group, materials)` builders; they may
+return animation callbacks. The renderer checks that scene and content IDs match. Keep
+essential content independent of the scene so the still and no-JavaScript paths work.
 
 See [Desk baseline evidence](docs/baseline/desk.md) and the [existing static asset pilot
 findings](docs/research/prebuilt-assets-pilot.md) for what has and has not been measured.

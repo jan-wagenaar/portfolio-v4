@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { Kit } from "./geometry.js";
-import { lanternMaterial } from "./materials.js";
+import { hiddenMaterial } from "./materials.js";
 
 function pleatedShade(width, depth, folds) {
   const points = [];
@@ -49,17 +49,17 @@ function pleatedShade(width, depth, folds) {
   return geometry;
 }
 
-export function createDeskLantern(materials, width, depth, height) {
+export function createLantern(materials, paper, width, depth) {
   const group = new THREE.Group();
-  const uniforms = { closed: { value: 0 }, on: { value: 1 } };
   const shade = new THREE.Mesh(
     pleatedShade(width - 0.16, depth - 0.16, 15),
-    lanternMaterial(uniforms),
+    paper,
   );
-  shade.position.y = height;
-  shade.scale.y = 0.42;
   shade.renderOrder = 3;
-  group.add(shade);
+  const hidden = new THREE.Mesh(shade.geometry, hiddenMaterial);
+  hidden.renderOrder = 9;
+  hidden.userData.ghost = true;
+  group.add(shade, hidden);
 
   const cap = new Kit();
   cap.box(width - 0.1, 0.09, depth - 0.1, 0, 0, 0, "#4a2f1e", { ao: 1 });
@@ -70,7 +70,6 @@ export function createDeskLantern(materials, width, depth, height) {
       ao: 1,
     });
   const capMesh = cap.mesh(materials);
-  capMesh.position.y = height + 0.42;
   group.add(capMesh);
 
   const hem = new Kit();
@@ -97,14 +96,19 @@ export function createDeskLantern(materials, width, depth, height) {
     );
   }
   const hemMesh = hem.mesh(materials);
-  hemMesh.position.y = height - 0.02;
   group.add(hemMesh);
 
   const rope = new Kit();
   for (const side of [-0.09, 0.09])
     rope.rod([0, 0, side], [0, 60, side], 0.018, "#2a201a", { ao: 1 });
   const ropeMesh = rope.mesh(materials);
-  ropeMesh.position.y = height + 0.62;
   group.add(ropeMesh);
-  return { group, rope: ropeMesh };
+  function setPose(bottom, height) {
+    shade.position.y = hidden.position.y = bottom;
+    shade.scale.y = hidden.scale.y = height;
+    hemMesh.position.y = bottom - 0.02;
+    capMesh.position.y = bottom + height;
+    ropeMesh.position.y = bottom + height + 0.2;
+  }
+  return { group, hidden, rope: ropeMesh, setPose };
 }

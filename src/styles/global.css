@@ -21,9 +21,52 @@ body {
   margin: 0;
 }
 
-a:focus-visible {
+:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 4px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html.live {
+  scroll-behavior: auto;
+}
+
+.live main {
+  position: relative;
+  height: calc((var(--floor-count) - 1) * var(--leg) + var(--vh));
+}
+
+.live .floor {
+  position: absolute;
+  width: 100%;
+  min-height: 0;
+  height: 0;
+  top: calc(var(--floor-index, 0) * var(--leg));
+}
+
+.live .floor .copy {
+  position: fixed;
+  z-index: 2;
+  top: clamp(92px, 14.5vh, 150px);
+  left: clamp(20px, 3.9vw, 64px);
+  padding-top: 0;
+  margin-left: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+
+.live .floor .backdrop {
+  visibility: hidden;
+}
+
+@media (max-aspect-ratio: 112/100), (max-width: 759px) and (min-height: 521px) {
+  .live .floor .copy {
+    top: 78px;
+    left: 20px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

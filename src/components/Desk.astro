@@ -10,22 +10,24 @@ const illustration = {
 };
 ---
 
-<main id="desk">
+<section id="desk" class="floor">
   <FloorBackdrop floor="desk" {illustration} />
   <DeskScene />
   <header class="topbar">
+    <a class="name" href="#desk">Jan Wagenaar</a>
     <a href="#coffee">Get in touch</a>
   </header>
-  <div class="intro">
-    <h1>Jan Wagenaar</h1>
+  <div class="intro copy">
+    <h1 tabindex="-1">Jan Wagenaar</h1>
     <p class="role">(Frontend) developer</p>
     <p>I build web applications. I like figuring out how one team can change a feature without breaking three others.</p>
     <a class="lift-link" href="#work">Take the lift down</a>
   </div>
-</main>
+</section>
 
 <style>
-  main {
+  .floor {
+    position: relative;
     min-height: 100svh;
     color: #f6eedd;
     font: 400 1.125rem/1.5 "Familjen Grotesk", "Avenir Next", "Segoe UI", sans-serif;
@@ -36,6 +38,10 @@ const illustration = {
     z-index: 2;
     top: 22px;
     right: clamp(20px, 3.9vw, 64px);
+    left: clamp(20px, 3.9vw, 64px);
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
   }
 
   .topbar a {
@@ -47,6 +53,17 @@ const illustration = {
     font-size: 1rem;
     font-weight: 600;
     text-decoration: none;
+    pointer-events: auto;
+  }
+
+  .topbar .name {
+    padding: 10px 0;
+    background: transparent;
+    visibility: hidden;
+  }
+
+  :global(html.live:not(.top)) .topbar .name {
+    visibility: visible;
   }
 
   .topbar a:hover {
@@ -112,6 +129,8 @@ const illustration = {
   @media (max-aspect-ratio: 112/100), (max-width: 759px) and (min-height: 521px) {
     .topbar {
       top: 14px;
+      right: 20px;
+      left: 20px;
     }
 
     .intro {

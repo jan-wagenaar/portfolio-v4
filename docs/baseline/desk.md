@@ -11,10 +11,9 @@ account could read that revision. Desktop and mobile screenshots and motion reco
 were captured on that date. Initial and settled
 screenshots, motion recordings and raw measurements are in [reference](reference/).
 
-The rebuild includes the Desk scene, introduction and lighting motion, with a still
-fallback. Floor navigation and the linked `#work` and `#coffee` destinations belong
-to later tickets and are not yet present. The owner must review visual and motion
-fidelity, including these intentional scope boundaries.
+At the time of this capture, the rebuild included the Desk scene, introduction and
+lighting motion, with a still fallback; the other floors were not yet wired in. The
+owner must review visual and motion fidelity.
 
 ## Existing performance evidence
 

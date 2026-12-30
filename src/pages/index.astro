@@ -1,5 +1,8 @@
 ---
 import Desk from "../components/Desk.astro";
+import Floor from "../components/Floor.astro";
+import FloorNavigation from "../components/FloorNavigation.astro";
+import { floors } from "../lib/floors";
 import "../styles/global.css";
 
 const description = "Jan Wagenaar builds web applications. Take the lift down through his office.";
@@ -24,6 +27,10 @@ const description = "Jan Wagenaar builds web applications. Take the lift down th
     />
   </head>
   <body>
-    <Desk />
+    <FloorNavigation />
+    <main style={`--floor-count: ${floors.length}`}>
+      <Desk />
+      <Floor floor={floors[1]} index={1} />
+    </main>
   </body>
 </html>

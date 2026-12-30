@@ -1,0 +1,168 @@
+---
+import { floors } from "../lib/floors";
+---
+
+<nav class="shaft" aria-label="Floors" style={`--floor-count: ${floors.length}; --half-step: ${50 / floors.length}%`}>
+  <span class="rail" aria-hidden="true"><i class="car"></i></span>
+  <ol>
+    {floors.map(({ id, number, title }) => (
+      <li><a href={`#${id}`} aria-label={`${number} ${title}`}><b>{number}</b><span>{title}</span></a></li>
+    ))}
+  </ol>
+</nav>
+
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>(".shaft a")];
+  const floors = links.flatMap((link) => {
+    const floor = document.getElementById(link.hash.slice(1));
+    return floor ? [{ floor, link }] : [];
+  });
+
+  function updateCurrentFloor() {
+    if (document.documentElement.classList.contains("live")) return;
+    const current = floors.reduce((nearest, item) =>
+      Math.abs(item.floor.getBoundingClientRect().top) < Math.abs(nearest.floor.getBoundingClientRect().top)
+        ? item
+        : nearest,
+    );
+    for (const { link } of floors) {
+      if (link === current.link) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    if (document.documentElement.classList.contains("live")) return;
+    if (!(event.target instanceof Element) || event.defaultPrevented ||
+      event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+    const floor = floors.find(({ floor }) => link?.hash === `#${floor.id}`)?.floor;
+    if (!floor || !link || link.target || link.hasAttribute("download")) return;
+    event.preventDefault();
+    if (location.hash !== link.hash) history.pushState(null, "", link.hash);
+    floor.scrollIntoView();
+    floor.querySelector<HTMLElement>("h1, h2")?.focus({ preventScroll: true });
+  });
+  addEventListener("scroll", updateCurrentFloor, { passive: true });
+  updateCurrentFloor();
+</script>
+
+<style>
+  .shaft {
+    position: fixed;
+    z-index: 4;
+    top: 50%;
+    right: clamp(20px, 3.9vw, 64px);
+    padding: 6px 0;
+    border-radius: 5px;
+    background: #1d1719;
+    transform: translateY(-50%);
+  }
+
+  ol {
+    display: grid;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  a {
+    position: relative;
+    display: grid;
+    width: 56px;
+    height: 46px;
+    padding-left: 14px;
+    place-items: center start;
+    color: #f6eedd;
+    font: 600 1rem/1 "Familjen Grotesk", sans-serif;
+    text-decoration: none;
+  }
+
+  a[aria-current] {
+    color: #f7c970;
+  }
+
+  .rail {
+    position: absolute;
+    top: 29px;
+    right: 17px;
+    bottom: 29px;
+    width: 1px;
+    background: rgb(246 238 221 / 40%);
+    pointer-events: none;
+  }
+
+  .car {
+    position: absolute;
+    inset: 0;
+    transform: translateY(calc(var(--at, 0) * 100%));
+  }
+
+  .car::before {
+    position: absolute;
+    top: -8px;
+    left: -4px;
+    width: 9px;
+    height: 16px;
+    border-radius: 2px;
+    background: #f7c970;
+    content: "";
+  }
+
+  span {
+    position: absolute;
+    right: calc(100% + 8px);
+    padding: 9px 12px;
+    border-radius: 4px;
+    background: #1d1719;
+    opacity: 0;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  a:hover span,
+  a:focus-visible span {
+    opacity: 1;
+  }
+
+  @media (max-aspect-ratio: 112/100), (max-width: 759px) and (min-height: 521px) {
+    .shaft {
+      inset: auto 0 0;
+      padding: 0 20px max(6px, env(safe-area-inset-bottom));
+      border-radius: 0;
+      transform: none;
+    }
+
+    ol {
+      grid-template-columns: repeat(var(--floor-count), 1fr);
+    }
+
+    a {
+      width: auto;
+      height: 54px;
+      padding: 0;
+      place-items: center;
+    }
+
+    .rail {
+      inset: 9px var(--half-step) auto;
+      width: auto;
+      height: 1px;
+    }
+
+    .car {
+      transform: translateX(calc(var(--at, 0) * 100%));
+    }
+
+    .car::before {
+      top: -4px;
+      left: -8px;
+      width: 16px;
+      height: 9px;
+    }
+
+    span {
+      display: none;
+    }
+  }
+</style>
