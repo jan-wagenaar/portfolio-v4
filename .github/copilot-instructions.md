@@ -8,3 +8,4 @@
 - Use `pnpm` for package management and project scripts. Do not add or invoke ESBuild directly.
 - Preserve the existing privacy-reviewed `prototype-assets-pilot` research and its benchmark fixtures; do not use them as a source of private prototype content.
 - Keep essential content available without JavaScript and respect reduced-motion preferences.
+- For CSS, Astro components and TypeScript modules, follow the code and styling conventions in `README.md`.

@@ -2,6 +2,24 @@
 
 Static Astro and TypeScript site, currently establishing the privacy-safe Desk baseline.
 
+## Code and styling conventions
+
+- Use plain CSS: scoped Astro styles for small components and CSS modules for larger
+  component or scene styles. Keep responsive, state and reduced-motion rules with
+  the styles they affect.
+- When a component's scoped CSS reaches roughly 150 lines, review whether a CSS
+  module or a component split would make it easier to navigate. This is a review
+  trigger, not a hard limit; split by responsibility, not line count.
+- Keep shared design tokens and intentional site-wide defaults in an imported global
+  stylesheet. Use descriptive local class names; reserve `style` attributes for
+  genuinely dynamic values, preferably through CSS custom properties.
+- Give Astro components and TypeScript modules clear responsibilities and small
+  interfaces. Extract reusable components, functions and tokens when they serve a
+  real shared need, rather than coupling unrelated features.
+- Keep behavior testable, separating calculations and state from DOM effects where
+  useful. Preserve semantic content without JavaScript, visible focus, reduced
+  motion, and the approved visual and animation fidelity.
+
 ## Local development
 
 Requires Node.js 22.12 or newer and pnpm 11.
