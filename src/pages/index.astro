@@ -1,5 +1,6 @@
 ---
 import Desk from "../components/Desk.astro";
+import Coffee from "../components/Coffee.astro";
 import Floor from "../components/Floor.astro";
 import FloorNavigation from "../components/FloorNavigation.astro";
 import SelectedProjects from "../components/SelectedProjects.astro";
@@ -34,6 +35,7 @@ const description = "Jan Wagenaar builds web applications. Take the lift down th
       <Floor floor={floors[1]} index={1}>
         <SelectedProjects />
       </Floor>
+      <Coffee floor={floors[floors.length - 1]} index={floors.length - 1} />
     </main>
   </body>
 </html>

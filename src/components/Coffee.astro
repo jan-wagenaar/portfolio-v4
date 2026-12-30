@@ -1,0 +1,79 @@
+---
+import Floor from "./Floor.astro";
+import type { FloorEntry } from "../lib/floors";
+
+interface Props {
+  floor: FloorEntry;
+  index: number;
+}
+
+const { floor, index } = Astro.props;
+---
+
+<Floor {floor} {index}>
+  <Fragment slot="heading">Coffee?</Fragment>
+  <p>Have a project in mind, a role to discuss or a good gravel route? I’d love to hear from you. If you’re near Haarlem, let’s grab a cappuccino.</p>
+  <p class="actions">
+    <a class="button" href="https://www.janwagenaar.nl/contact/">Send me a message</a>
+    <a class="social" href="https://www.linkedin.com/in/jan-wagenaar/">LinkedIn</a>
+  </p>
+</Floor>
+
+<style>
+  :global(#coffee-scene) {
+    --color-scrim-rgb: 14 25 43;
+  }
+
+  p {
+    margin: 1.1rem 0 0;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    margin-top: 1.6rem;
+  }
+
+  .button,
+  .social {
+    display: inline-flex;
+    align-items: center;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .button {
+    min-height: 48px;
+    padding: 0 20px;
+    border-radius: 3px;
+    background: #f7c970;
+    color: #1d1719;
+  }
+
+  .button:hover {
+    background: #ffdf9c;
+  }
+
+  .social {
+    min-height: 44px;
+    padding: 0 4px;
+    border-bottom: 2px solid rgb(246 238 221 / 55%);
+    color: #f6eedd;
+  }
+
+  .social:hover {
+    color: #f7c970;
+  }
+
+  @media (max-aspect-ratio: 112/100), (max-width: 759px) and (min-height: 521px) {
+    p {
+      margin-top: 0.7rem;
+    }
+
+    .actions {
+      margin-top: 1rem;
+    }
+  }
+</style>

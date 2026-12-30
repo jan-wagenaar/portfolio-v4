@@ -20,7 +20,7 @@ const illustration = {
   <FloorBackdrop floor={floor.id} {illustration} />
   <slot name="scene" />
   <div class="copy">
-    <h2 tabindex="-1">{floor.title}</h2>
+    <h2 tabindex="-1"><slot name="heading">{floor.title}</slot></h2>
     <slot />
   </div>
 </section>
