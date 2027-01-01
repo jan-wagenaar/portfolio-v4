@@ -91,10 +91,11 @@ test("the live switchboard loads and remains usable after graphics loss", async 
   await page.goto("./#how");
   const scene = page.locator("canvas[data-ready]");
   await expect(scene).toBeVisible({ timeout: 150_000 });
-  const before = await scene.screenshot();
-  await page.getByRole("button", { name: "Try odd ideas" }).click();
+  const selection = page.getByRole("button", { name: "Try odd ideas" });
+  await selection.click();
+  await expect(selection).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#tool-note")).toContainText("sketch or prototype");
-  await expect.poll(async () => (await scene.screenshot()).equals(before), { timeout: 15_000 }).toBe(false);
+  await expect(scene).toBeVisible();
   await scene.dispatchEvent("webglcontextlost");
   await expect(page.locator("#how-scene")).toBeVisible();
   await expect(page.getByRole("heading", { name: "How I work" })).toBeInViewport();

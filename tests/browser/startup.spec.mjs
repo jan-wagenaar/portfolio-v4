@@ -31,10 +31,19 @@ test("the first rendered scene fades over the visible Desk fallback", async ({ p
     await route.continue();
   });
   await page.addInitScript(() => {
-    new MutationObserver(() => {
-      const canvas = document.querySelector("canvas[data-ready]");
-      if (!canvas || window.startupHandoff) return;
+    const observeCanvas = () => {
+      const canvas = document.querySelector("canvas.scene");
+      if (!canvas) return;
       const backdrop = document.querySelector("#desk-scene");
+      if (!canvas.__handoffObserved) {
+        canvas.__handoffObserved = true;
+        canvas.addEventListener("transitionend", (event) => {
+          if (event.propertyName === "opacity") {
+            window.handoffEndBackdropVisibility = getComputedStyle(backdrop).visibility;
+          }
+        });
+      }
+      if (!canvas.dataset.ready || window.startupHandoff) return;
       const style = getComputedStyle(canvas);
       window.startupHandoff = {
         backdropVisibility: getComputedStyle(backdrop).visibility,
@@ -44,12 +53,14 @@ test("the first rendered scene fades over the visible Desk fallback", async ({ p
         opacity: Number(style.opacity),
         animating: canvas.getAnimations().some((animation) => animation.transitionProperty === "opacity"),
       };
-      canvas.addEventListener("transitionend", (event) => {
-        if (event.propertyName === "opacity") {
-          window.handoffEndBackdropVisibility = getComputedStyle(backdrop).visibility;
-        }
-      });
-    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-ready"] });
+    };
+    new MutationObserver(observeCanvas).observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-ready"],
+    });
+    observeCanvas();
   });
 
   await page.goto("./", { waitUntil: "domcontentloaded" });
