@@ -2,8 +2,7 @@
 
 ## Privacy and reference status
 
-The owner approved the prototype material and the reference captures retained here. The
-repository was verified private; its visibility and deployment settings were not changed.
+The owner approved the prototype material and the reference captures retained here.
 
 The pinned prototype reference is
 `3d409d9627cd98843f941be6e2d78e7cb3501218`. On 30 December 2026 the authorized project

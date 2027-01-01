@@ -119,8 +119,7 @@ profiles still need to be identified, and unmeasured targets remain unverified.
   workflow declares main pushes and pull requests, but the authorized GitHub API
   reported zero registered workflows and zero runs on 30 December 2026; actual CI
   execution is not yet verified.
-- Owner review of visual and motion fidelity remains required. GitHub Pages setup
-  and deployment remain out of scope.
+- Owner review of visual and motion fidelity remains required. 
 - No new prototype assets, screenshots or recordings are included in this change.
   A comprehensive renewed privacy review of all pre-existing content and assets
   was not performed in this verification pass.
