@@ -9,8 +9,14 @@ const preview = process.env.E2E_PREVIEW === "true";
 export default defineConfig({
   testDir: "./tests/browser",
   fullyParallel: true,
-  workers: 2,
-  reporter: "list",
+  workers: process.env.CI ? 1 : 2,
+  reporter: process.env.CI
+    ? [["list"], ["html", {
+      outputFolder: process.env.PLAYWRIGHT_REPORT_DIR || "playwright-report",
+      open: "never",
+    }]]
+    : "list",
+  outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR || "test-results",
   use: {
     baseURL,
     trace: "retain-on-failure",
@@ -22,6 +28,7 @@ export default defineConfig({
     },
   ],
   webServer: {
+    env: { ASTRO_DEV_TOOLBAR: "false" },
     command: preview
       ? `pnpm preview --host 127.0.0.1 --port ${port}`
       : `pnpm dev --host 127.0.0.1 --port ${port}`,

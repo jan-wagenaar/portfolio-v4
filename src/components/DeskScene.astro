@@ -9,7 +9,19 @@
       if (!root.classList.contains("scene-startup-timeout")) {
         root.classList.add("scene-handoff-dimmed");
       }
-      setTimeout(() => root.classList.remove("scene-transition-pending", "scene-handoff-dimmed", "scene-startup-timeout"), 600);
+      let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
+      const cleanup = () => {
+        if (cleanupTimer !== undefined) clearTimeout(cleanupTimer);
+        canvas.removeEventListener("transitionend", finishHandoff);
+        root.classList.remove("scene-transition-pending", "scene-handoff-dimmed", "scene-startup-timeout");
+      };
+      const finishHandoff = (event: TransitionEvent) => {
+        if (event.target !== canvas || event.propertyName !== "opacity") return;
+        canvas.removeEventListener("transitionend", finishHandoff);
+        requestAnimationFrame(cleanup);
+      };
+      canvas.addEventListener("transitionend", finishHandoff);
+      cleanupTimer = setTimeout(cleanup, 2000);
     };
     canvas.addEventListener("webglcontextlost", () => {
       root.classList.remove("scene-transition-pending", "scene-handoff-dimmed", "scene-startup-timeout");

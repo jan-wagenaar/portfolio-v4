@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  unit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,15 +23,70 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run test:unit
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm run test:e2e
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.31.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm run build
       - name: Build for a GitHub Pages project subpath
         env:
           ASTRO_BASE: /portfolio-v4
         run: pnpm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portfolio-v4-subpath-build
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.31.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Download the production subpath build
+        uses: actions/download-artifact@v4
+        with:
+          name: portfolio-v4-subpath-build
+          path: dist
+      - name: Test the development server
+        env:
+          PLAYWRIGHT_OUTPUT_DIR: test-results/development
+          PLAYWRIGHT_REPORT_DIR: playwright-report/development
+        run: pnpm run test:e2e
       - name: Test the production build under its project subpath
+        if: always()
         env:
           ASTRO_BASE: /portfolio-v4
           E2E_PREVIEW: "true"
+          PLAYWRIGHT_OUTPUT_DIR: test-results/subpath
+          PLAYWRIGHT_REPORT_DIR: playwright-report/subpath
         run: pnpm run test:e2e
+      - name: Upload Playwright diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-diagnostics
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14

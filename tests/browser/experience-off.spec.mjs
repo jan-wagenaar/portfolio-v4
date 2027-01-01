@@ -106,7 +106,7 @@ test("both floors remain navigable when scene loading fails", async ({
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
-    if (/\/officeScene(?:\.[^/]+)?\.js$/.test(url.pathname))
+    if (/\/officeScene(?:\.[^/]+)?\.(?:js|ts)$/.test(url.pathname))
       return route.abort();
     return route.continue();
   });

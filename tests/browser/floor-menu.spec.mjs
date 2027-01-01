@@ -7,7 +7,7 @@ const bone = "rgb(246, 238, 221)";
 
 // The menu looks the same without the 3D office, which is slow to load.
 test.beforeEach(async ({ page }) => {
-  await page.route(/\/officeScene(?:\.[^/]+)?\.js$/, (route) => route.abort());
+  await page.route(/\/officeScene(?:\.[^/]+)?\.(?:js|ts)$/, (route) => route.abort());
 });
 
 const open = async (page, viewport, path = "./") => {

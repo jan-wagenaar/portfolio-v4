@@ -25,7 +25,7 @@ test("the first rendered scene fades over the visible Desk fallback", async ({ p
     releaseScene = resolve;
   });
   await page.route("**/*", async (route) => {
-    if (/\/officeScene(?:\.[^/]+)?\.js$/.test(new URL(route.request().url()).pathname)) {
+    if (/\/officeScene(?:\.[^/]+)?\.(?:js|ts)$/.test(new URL(route.request().url()).pathname)) {
       await sceneGate;
     }
     await route.continue();
@@ -79,7 +79,7 @@ test("the page content fades in when the font deadline expires", async ({ page }
     releaseScene = resolve;
   });
   await page.route("**/*", async (route) => {
-    if (/\/officeScene(?:\.[^/]+)?\.js$/.test(new URL(route.request().url()).pathname)) {
+    if (/\/officeScene(?:\.[^/]+)?\.(?:js|ts)$/.test(new URL(route.request().url()).pathname)) {
       await sceneGate;
     }
     await route.continue();
@@ -129,7 +129,7 @@ test("a direct floor link shows a dimmed fallback while the scene loads", async 
     releaseScene = resolve;
   });
   await page.route("**/*", async (route) => {
-    if (/\/officeScene(?:\.[^/]+)?\.js$/.test(new URL(route.request().url()).pathname)) {
+    if (/\/officeScene(?:\.[^/]+)?\.(?:js|ts)$/.test(new URL(route.request().url()).pathname)) {
       await sceneGate;
     }
     await route.continue();
@@ -156,7 +156,7 @@ for (const { name, viewport, clip } of [
       releaseScene = resolve;
     });
     await page.route("**/*", async (route) => {
-      if (/\/officeScene(?:\.[^/]+)?\.js$/.test(new URL(route.request().url()).pathname)) {
+      if (/\/officeScene(?:\.[^/]+)?\.(?:js|ts)$/.test(new URL(route.request().url()).pathname)) {
         await sceneGate;
       }
       await route.continue();
@@ -172,8 +172,9 @@ for (const { name, viewport, clip } of [
     });
     const before = await page.screenshot({ clip });
     releaseScene();
-    await expect(page.locator("canvas[data-ready]")).toBeVisible({ timeout: 90_000 });
-    await page.waitForTimeout(600);
+    const scene = page.locator("canvas[data-ready]");
+    await expect(scene).toBeVisible({ timeout: 90_000 });
+    await expect(scene).toHaveCSS("opacity", "1");
     const after = await page.screenshot({ clip });
 
     const difference = await page.evaluate(async ([first, second]) => {
@@ -205,21 +206,26 @@ test("a scene arriving after the fallback deadline does not restart in darkness"
     releaseScene = resolve;
   });
   await page.route("**/*", async (route) => {
-    if (/\/officeScene(?:\.[^/]+)?\.js$/.test(new URL(route.request().url()).pathname)) {
+    if (/\/officeScene(?:\.[^/]+)?\.(?:js|ts)$/.test(new URL(route.request().url()).pathname)) {
       await sceneGate;
     }
     await route.continue();
   });
   await page.goto("./", { waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(16_500);
+  await page.waitForFunction(
+    () => document.documentElement.classList.contains("scene-startup-timeout"),
+    null,
+    { timeout: 30_000 },
+  );
   const backdrop = page.locator("#desk-scene");
   await expect(backdrop).toBeVisible();
-  expect(await backdrop.locator("img").evaluate((element) => getComputedStyle(element).filter)).toBe("none");
+  await expect(backdrop.locator("img")).toHaveCSS("filter", "none");
+
   releaseScene();
 
   const scene = page.locator("canvas[data-ready]");
   await expect(scene).toBeVisible({ timeout: 90_000 });
-  await page.waitForTimeout(500);
+  await expect(scene).toHaveCSS("opacity", "1");
   const firstFrame = await page.screenshot({ clip: { x: 700, y: 160, width: 380, height: 400 } });
   await page.waitForTimeout(3000);
   const settledFrame = await page.screenshot({ clip: { x: 700, y: 160, width: 380, height: 400 } });
@@ -235,20 +241,21 @@ test("the mobile text panel follows the dim startup scene", async ({ page }) => 
     releaseScene = resolve;
   });
   await page.route("**/*", async (route) => {
-    if (/\/officeScene(?:\.[^/]+)?\.js$/.test(new URL(route.request().url()).pathname)) {
+    if (/\/officeScene(?:\.[^/]+)?\.(?:js|ts)$/.test(new URL(route.request().url()).pathname)) {
       await sceneGate;
     }
     await route.continue();
   });
   await page.goto("./?freeze", { waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(1500);
+  await expect(page.locator("#desk .copy")).toHaveCSS("opacity", "1");
   const clip = { x: 2, y: 80, width: 10, height: 10 };
   const fallbackPanel = await page.screenshot({ clip });
   releaseScene();
 
   expect(await brightness(page, fallbackPanel)).toBeLessThan(35);
-  await expect(page.locator("canvas[data-ready]")).toBeVisible({ timeout: 90_000 });
-  await page.waitForTimeout(600);
+  const scene = page.locator("canvas[data-ready]");
+  await expect(scene).toBeVisible({ timeout: 90_000 });
+  await expect(scene).toHaveCSS("opacity", "1");
   expect(await brightness(page, await page.screenshot({ clip }))).toBeLessThan(35);
 });
 

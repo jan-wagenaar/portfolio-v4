@@ -135,16 +135,17 @@ test("the Selected work still replaces a lost live scene", async ({ page }) => {
 
 test("floor navigation survives an office-scene loading failure", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const failedScene = page.waitForEvent("requestfailed", {
-    predicate: (request) => /\/officeScene(?:\.[^/]+)?\.js$/.test(new URL(request.url()).pathname),
-  });
+  let sceneRequestAborted = false;
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
-    if (/\/officeScene(?:\.[^/]+)?\.js$/.test(url.pathname)) return route.abort();
+    if (/\/officeScene(?:\.[^/]+)?\.(?:js|ts)$/.test(url.pathname)) {
+      sceneRequestAborted = true;
+      return route.abort();
+    }
     return route.continue();
   });
   await page.goto("./");
-  await failedScene;
+  await expect.poll(() => sceneRequestAborted).toBe(true);
   await page.getByRole("link", { name: "Take the lift down" }).click();
   await expect(page.getByRole("heading", { name: "Selected work" })).toBeInViewport();
   await expect(page.locator("#work-scene")).toBeVisible();
