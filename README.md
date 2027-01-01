@@ -36,9 +36,11 @@ pnpm run build
 To exercise the production build at a project subpath, build and run browser checks with
 `ASTRO_BASE=/portfolio-v4` and `E2E_PREVIEW=true` set in the environment. The CI workflow
 runs unit, build and browser checks in separate jobs, verifies both root and subpath builds,
-and uploads Playwright diagnostics as workflow artifacts. Future deployment intent is
-GitHub Pages after a merge to `main`. Set `E2E_PORT` to use a different local port for
-browser checks.
+and uploads Playwright diagnostics as workflow artifacts. The GitHub Pages workflow
+deploys the production build to `https://jan-wagenaar.github.io/portfolio-v4/` after
+pushes to `main`; pull requests are validated by CI but are not deployed. In repository
+Settings > Pages, set the build and deployment source to GitHub Actions. Set `E2E_PORT`
+to use a different local port for browser checks.
 
 To capture the rebuilt Desk locally, run `pnpm run build`, start
 `pnpm run preview -- --host 127.0.0.1 --port 4321`, then run `pnpm run baseline:capture`
